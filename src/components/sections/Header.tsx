@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ApplyButton } from "@/components/ui/ApplyButton";
+import { usePrograms } from "@/lib/programs";
 
 export const NAV = [
-  { href: "#about", label: "브랜드 소개" },
+  { href: "#about", label: "소개" },
   { href: "#sowhat", label: "SOWHAT?_활동" },
   { href: "#whatso", label: "WHATSO!_모임" },
   { href: "#contact", label: "문의 및 협업" },
@@ -14,6 +15,11 @@ export const NAV = [
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const { visible } = usePrograms();
+  const nav = NAV.filter((n) => {
+    const id = n.href.slice(1);
+    return id !== "sowhat" && id !== "whatso" ? true : visible[id];
+  });
   // 로고를 2초 안에 5번 누르면 관리 화면으로 (숨은 입구)
   const taps = useRef<number[]>([]);
   const onLogo = () => {
@@ -52,7 +58,7 @@ export function Header() {
         </a>
 
         <nav className="hidden items-center gap-8 md:flex" aria-label="주요 메뉴">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <a
               key={n.href}
               href={n.href}
@@ -91,7 +97,7 @@ export function Header() {
             aria-label="모바일 메뉴"
           >
             <ul className="flex flex-col">
-              {NAV.map((n) => (
+              {nav.map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}

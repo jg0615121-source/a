@@ -7,8 +7,9 @@ import { Reveal, Stagger } from "@/components/ui/Reveal";
 
 /** SOWHAT?_활동 / WHATSO!_모임 공용 포스터 그리드 */
 export function ProgramSection({ type }: { type: Program["type"] }) {
-  const { upcoming } = usePrograms();
+  const { upcoming, visible } = usePrograms();
   const items = upcoming.filter((p) => p.type === type);
+  if (!visible[type]) return null;
   const s = brand.sections[type];
   const cinema = type === "whatso";
 
@@ -55,7 +56,11 @@ export function ProgramSection({ type }: { type: Program["type"] }) {
         ) : (
           <Stagger
             as="ul"
-            className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3"
+            className={`mt-12 flex flex-wrap justify-center gap-x-6 gap-y-12 [&>li]:w-full ${
+              items.length === 1
+                ? "[&>li]:max-w-md"
+                : "sm:[&>li]:w-[calc(50%-0.75rem)] lg:[&>li]:w-[calc(33.333%-1rem)]"
+            }`}
           >
             {items.map((p) => (
               <PosterCard key={p.poster + p.date} p={p} closed={false} />
