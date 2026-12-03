@@ -15,8 +15,10 @@ export async function getPrograms(): Promise<Program[]> {
     const { blobs } = await list({ prefix: KEY, limit: 1 });
     const blob = blobs.find((b) => b.pathname === KEY);
     if (!blob) return defaultPrograms;
+    // 주소에 저장 시각이 붙어 있어 저장할 때마다 새 주소가 된다. 그래서 캐시해도 된다.
+    // (no-store를 쓰면 페이지 재생성이 실패해서 저장한 내용이 사이트에 안 나온다)
     const res = await fetch(`${blob.url}?v=${blob.uploadedAt.getTime()}`, {
-      cache: "no-store",
+      cache: "force-cache",
     });
     if (!res.ok) return defaultPrograms;
     return sanitizePrograms(await res.json());
