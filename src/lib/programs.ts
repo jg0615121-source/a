@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { programs, type Program } from "@/content/site";
+import { createContext, createElement, useContext, useEffect, useState } from "react";
+import { programs as defaultPrograms, type Program } from "@/content/site";
+
+/** 서버가 읽어 온 활동 목록(관리 화면에서 저장한 값)을 화면 전체에 나눠 준다. */
+const ProgramsContext = createContext<Program[]>(defaultPrograms);
+
+export function ProgramsProvider({ programs, children }: { programs: Program[]; children: React.ReactNode }) {
+  return createElement(ProgramsContext.Provider, { value: programs }, children);
+}
 
 /** 오늘 날짜(한국 시간) "YYYY-MM-DD" */
 export function todayKST(): string {
@@ -26,6 +33,7 @@ export const isClosed = (p: Program, today: string | null) =>
 const byDateAsc = (a: Program, b: Program) => a.date.localeCompare(b.date);
 
 export function usePrograms() {
+  const programs = useContext(ProgramsContext);
   const today = useToday();
   const upcoming = programs.filter((p) => !isClosed(p, today)).sort(byDateAsc);
   const past = programs
