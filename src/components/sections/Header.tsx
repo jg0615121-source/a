@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ApplyButton } from "@/components/ui/ApplyButton";
 
@@ -14,6 +14,17 @@ export const NAV = [
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  // 로고를 2초 안에 5번 누르면 관리 화면으로 (숨은 입구)
+  const taps = useRef<number[]>([]);
+  const onLogo = () => {
+    setOpen(false);
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 2000), now];
+    if (taps.current.length >= 5) {
+      taps.current = [];
+      window.location.href = "/admin";
+    }
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -35,7 +46,7 @@ export function Header() {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:h-20 md:px-8">
-        <a href="#top" aria-label="어쩔저쩔 처음으로" onClick={() => setOpen(false)}>
+        <a href="#top" aria-label="어쩔저쩔 처음으로" onClick={onLogo}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo.svg" alt="어쩔저쩔" className="h-10 w-auto md:h-14" />
         </a>

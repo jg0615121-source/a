@@ -8,10 +8,16 @@ import { Footer } from "@/components/sections/Footer";
 import { Marquee } from "@/components/ui/Marquee";
 import { MobileApplyBar } from "@/components/ui/MobileApplyBar";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
+import { ProgramsProvider } from "@/lib/programs";
+import { getPrograms } from "@/lib/store";
 
-export default function Home() {
+// 관리 화면에서 저장하면 바로 갱신되고, 그 외엔 1시간마다 새로 읽는다
+export const revalidate = 3600;
+
+export default async function Home() {
+  const programs = await getPrograms();
   return (
-    <>
+    <ProgramsProvider programs={programs}>
       <SmoothScroll />
       <Header />
       <main className="overflow-x-clip">
@@ -26,6 +32,6 @@ export default function Home() {
       </main>
       <Footer />
       <MobileApplyBar />
-    </>
+    </ProgramsProvider>
   );
 }
