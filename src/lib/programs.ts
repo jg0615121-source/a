@@ -39,7 +39,13 @@ export function usePrograms() {
   const past = programs
     .filter((p) => isClosed(p, today))
     .sort((a, b) => byDateAsc(b, a));
-  return { today, upcoming, past, next: upcoming[0] ?? null };
+  // 예정 항목이 없는 분류는 숨긴다. 둘 다 비면 WHATSO! 칸에 '곧 올라와요'를 보여준다.
+  const has = (t: Program["type"]) => upcoming.some((p) => p.type === t);
+  const visible = {
+    sowhat: has("sowhat"),
+    whatso: has("whatso") || !has("sowhat"),
+  };
+  return { today, upcoming, past, next: upcoming[0] ?? null, visible };
 }
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];

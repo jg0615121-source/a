@@ -15,7 +15,7 @@ export function ApplyButton({
 
   if (!next) {
     return (
-      <a href="#sowhat" className={base}>
+      <a href="#whatso" className={base}>
         {children}
       </a>
     );
