@@ -10,7 +10,8 @@
  *      {
  *        title: "어쩌다 등산",                  // 활동 이름
  *        type: "whatso",                        // "sowhat" = 활동, "whatso" = 모임
- *        date: "2026-11-15",                    // 날짜 (YYYY-MM-DD)
+ *        date: "2026-11-15",                    // 날짜 (YYYY-MM-DD). 이 날이 지나면 마감
+ *        dateLabel: "모집 11.10 (월) ~ 11.15 (토)", // 기간으로 보여주고 싶을 때만 (없으면 줄 삭제)
  *        time: "10:00-14:00",                   // 시간 (없으면 줄 삭제)
  *        place: "충주 계명산 입구",              // 장소 (없으면 줄 삭제)
  *        summary: "가볍게 오르고, 내려와서 점심", // 한 줄 소개 (없으면 줄 삭제)
@@ -28,7 +29,8 @@
 export type Program = {
   title: string;
   type: "sowhat" | "whatso";
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD — 이 날이 지나면 마감 (모집 마감일을 적으면 됩니다)
+  dateLabel?: string; // 날짜 대신 보여줄 문구 (예: "모집 12.04 (금) ~ 12.09 (수)")
   time?: string;
   place?: string;
   summary?: string;
@@ -51,6 +53,17 @@ export const programs: Program[] = [
     summary: "'나만의 영화' 랜덤뽑기, 영화감상, 나눔모임",
     poster: "/posters/movie-1028.jpg",
     formUrl: "https://www.araform.kr/form/service/ODXTTZ",
+  },
+  {
+    title: "혼밥 탈출러 1기",
+    type: "whatso",
+    date: "2026-12-09",
+    dateLabel: "모집 12.04 (금) ~ 12.09 (수)",
+    place: "운영 기간 12.06 (일) ~ 12.31 (목) · 1차",
+    summary: "고독한 20대 청춘을 위한 밥메이트 만들기 프로젝트",
+    poster: "/posters/honbap-1.jpg",
+    // TODO: 신청 설문 링크가 나오면 여기를 바꾸세요. 지금은 인스타그램으로 연결됩니다.
+    formUrl: "https://www.instagram.com/so_whaaa_t/",
   },
 ];
 
