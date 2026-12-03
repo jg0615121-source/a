@@ -43,5 +43,8 @@ export function formatDate(date: string): string {
   return `${m}.${String(d).padStart(2, "0")} (${wd})`;
 }
 
+/** 카드에 보여줄 날짜: dateLabel이 있으면 그것, 없으면 "10.28 (수)" */
+export const displayDate = (p: Program) => p.dateLabel ?? formatDate(p.date);
+
 export const posterAlt = (p: Program) =>
   `${p.title} 포스터 — ${p.date.replaceAll("-", ".")}`;

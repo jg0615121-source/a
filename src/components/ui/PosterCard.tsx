@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import type { Program } from "@/content/site";
-import { formatDate, posterAlt } from "@/lib/programs";
+import { displayDate, posterAlt } from "@/lib/programs";
 import { staggerChild } from "@/components/ui/Reveal";
 
 const BRACKET = "pointer-events-none absolute size-7 border-amber opacity-0 transition-all duration-300 group-hover:opacity-100 group-focus-visible:opacity-100";
@@ -55,7 +55,7 @@ export function PosterCard({ p, closed }: { p: Program; closed: boolean }) {
   const info = (
     <div className="mt-4 px-1">
       <p className={`text-sm font-bold ${closed ? "text-mute" : "text-amber"}`}>
-        {formatDate(p.date)}
+        {displayDate(p)}
         {p.time && ` · ${p.time.replace("-", " ~ ")}`}
       </p>
       <h3 className="mt-1 text-xl font-bold">{p.title}</h3>

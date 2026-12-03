@@ -1,6 +1,6 @@
 "use client";
 
-import { usePrograms, formatDate } from "@/lib/programs";
+import { usePrograms, displayDate } from "@/lib/programs";
 import { ApplyButton } from "@/components/ui/ApplyButton";
 
 /** 모바일 하단 고정 신청 바 */
@@ -12,7 +12,7 @@ export function MobileApplyBar() {
         <div className="min-w-0 flex-1">
           {next ? (
             <>
-              <p className="text-xs font-bold text-neon">{formatDate(next.date)}</p>
+              <p className="text-xs font-bold text-neon">{displayDate(next)}</p>
               <p className="truncate text-[15px] font-bold">{next.title}</p>
             </>
           ) : (
