@@ -1,0 +1,200 @@
+/* 사장님 페이지 */
+(function () {
+  "use strict";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+  const KEY = "pm_admin_data";
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let D = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || clone(window.PM_DATA); } catch { return clone(window.PM_DATA); } })();
+  let dirty = !!localStorage.getItem(KEY) && JSON.stringify(D) !== JSON.stringify(window.PM_DATA);
+
+  const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
+  const CONCERNS = ["관절", "피부", "털", "소화", "배변", "체중", "치아", "눈물", "알러지", "스트레스", "입맛", "요로", "헤어볼", "면역", "산책"];
+  const app = $("#app");
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(D)); dirty = true; $("#dirtyBar") && $("#dirtyBar").classList.add("on"); }
+  let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2000); }
+  function openSheet(html) { const s = $("#sheet"); s.innerHTML = `<button class="x" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` + html; $("#sheetBg").classList.add("on"); s.classList.add("on"); $(".x", s).onclick = closeSheet; return s; }
+  function closeSheet() { $("#sheetBg").classList.remove("on"); $("#sheet").classList.remove("on"); }
+  $("#sheetBg").onclick = closeSheet;
+
+  /* ---------- 잠금 ---------- */
+  function lock() {
+    if (sessionStorage.getItem("pm_admin_ok") === "1") return main();
+    app.innerHTML = `<div class="lock"><form id="lockF"><h1>사장님 페이지</h1><p class="muted">확인 번호를 입력해주세요</p>
+      <div class="field"><input name="pin" type="password" inputmode="numeric" autofocus placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:.3em"></div>
+      <button class="btn btn-ink btn-block">들어가기</button><a href="index.html" class="muted" style="font-size:14px">손님 화면으로</a></form></div>`;
+    $("#lockF").onsubmit = (e) => { e.preventDefault(); const pin = e.target.pin.value; if (pin === String(D.store.adminPin || D.store.stampPin)) { sessionStorage.setItem("pm_admin_ok", "1"); main(); } else toast("번호가 맞지 않아요"); };
+  }
+
+  /* ---------- 메인 ---------- */
+  let tab = "today";
+  function main() {
+    app.innerHTML = `<div class="admin">
+      <div class="a-top"><h1>절미와 딱지 · 사장님</h1><span class="sp"></span>
+        <a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>
+        <a class="btn btn-line btn-sm" href="index.html" target="_blank">손님 화면</a></div>
+      <div class="tabs">${[["today", "오늘"], ["products", "상품"], ["notices", "소식"], ["store", "매장 정보"], ["publish", "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
+      <div id="panel"></div></div>
+      <div class="dirty ${dirty ? "on" : ""}" id="dirtyBar">수정한 내용이 아직 손님 화면에 반영 전이에요<button class="btn btn-gold btn-sm" id="goPub">반영하기</button></div>`;
+    $$(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; main(); }));
+    $("#goPub").onclick = () => { tab = "publish"; main(); };
+    ({ today, products, notices, storeTab, publish, qr })[tab === "store" ? "storeTab" : tab]();
+  }
+
+  /* 오늘 */
+  function today() {
+    const P = D.products; const low = P.filter((p) => p.stock !== "in");
+    $("#panel").innerHTML = `
+      <div class="stat"><div><b>${P.length}</b><span>전체 상품</span></div><div><b>${P.filter((p) => p.stock === "low").length}</b><span>몇 개 안 남음</span></div><div><b>${P.filter((p) => p.stock === "out").length}</b><span>품절</span></div><div><b>${P.filter((p) => p.sub).length}</b><span>정기배송 가능</span></div></div>
+      <div class="box"><h2>재고 빠르게 바꾸기</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">눌러서 있음 → 몇 개 안 남음 → 품절 순으로 바뀌어요.</p>
+        <table><thead><tr><th>상품</th><th class="hide">종류</th><th>재고</th></tr></thead><tbody>
+        ${[...low, ...P.filter((p) => p.stock === "in")].map((p) => `<tr><td>${esc(p.name)}</td><td class="hide">${esc(p.cat)}</td><td><button class="st ${p.stock}" data-id="${p.id}">${{ in: "있음", low: "몇 개 안 남음", out: "품절" }[p.stock]}</button></td></tr>`).join("")}
+        </tbody></table></div>
+      <div class="box"><h2>손님 문의는 어디로 오나요?</h2><p style="font-size:15px">상담 결과 보내기, 픽업 요청, 정기배송 문의는 모두 <b>${esc(D.store.phone)}</b> 문자로 와요. 문자에 손님이 고른 상품과 아이 정보가 정리돼서 들어오니 그대로 답장하시면 돼요.</p></div>`;
+    $$("[data-id]", $("#panel")).forEach((b) => (b.onclick = () => { const p = D.products.find((x) => x.id === b.dataset.id); p.stock = { in: "low", low: "out", out: "in" }[p.stock]; save(); today(); }));
+  }
+
+  /* 상품 */
+  let pq = "";
+  function products() {
+    const list = D.products.filter((p) => !pq || (p.name + p.cat + (p.tags || []).join("")).includes(pq));
+    $("#panel").innerHTML = `
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
+      <div class="box" style="padding:8px 12px"><table><thead><tr><th>상품</th><th class="hide">종류</th><th>가격</th><th class="hide">재고</th><th></th></tr></thead><tbody>
+      ${list.map((p) => `<tr><td><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.sub ? " · 정기배송" : ""}</span></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${{ in: "있음", low: "적음", out: "품절" }[p.stock]}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
+      </tbody></table></div>`;
+    $("#newP").onclick = () => editP();
+    $("#pq").oninput = (e) => { pq = e.target.value.trim(); products(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+    $$("[data-e]").forEach((b) => (b.onclick = () => editP(D.products.find((p) => p.id === b.dataset.e))));
+  }
+  function editP(p) {
+    const isNew = !p; p = p || { id: "", name: "", cat: "사료", pet: ["dog"], life: [], size: [], concerns: [], tags: [], price: 0, unit: "", stock: "in", sub: false, featured: false, desc: "", note: "" };
+    const ck = (name, vals, cur, labels) => `<div class="checks">${vals.map((v, i) => `<label><input type="checkbox" name="${name}" value="${v}" ${cur.includes(v) ? "checked" : ""}>${labels ? labels[i] : v}</label>`).join("")}</div>`;
+    const s = openSheet(`<h3>${isNew ? "상품 추가" : "상품 수정"}</h3><p class="sub-t">고민·대상을 잘 체크해두면 상담에서 정확하게 골라져요.</p>
+      <form id="pF">
+        <div class="field"><label>상품 이름</label><input name="name" required value="${esc(p.name)}"></div>
+        <div class="grid3"><div class="field"><label>종류</label><select name="cat">${CATS.map((c) => `<option ${c === p.cat ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+          <div class="field"><label>가격 (원)</label><input name="price" type="number" inputmode="numeric" value="${p.price}"></div>
+          <div class="field"><label>용량·단위</label><input name="unit" value="${esc(p.unit)}" placeholder="2kg"></div></div>
+        <div class="field"><label>대상</label>${ck("pet", ["dog", "cat"], p.pet, ["강아지", "고양이"])}</div>
+        <div class="field"><label>나이 (안 고르면 전 연령)</label>${ck("life", ["puppy", "adult", "senior"], p.life, ["어린 아이", "성견·성묘", "노령"])}</div>
+        <div class="field"><label>체급 (강아지, 안 고르면 전 체급)</label>${ck("size", ["small", "medium", "large"], p.size, ["소형", "중형", "대형"])}</div>
+        <div class="field"><label>어떤 고민에 맞나요</label>${ck("concerns", CONCERNS, p.concerns)}</div>
+        <div class="field"><label>손님이 쓸 만한 단어 (쉼표로)</label><input name="tags" value="${esc((p.tags || []).join(", "))}" placeholder="말티즈, 눈물자국, 츄르"></div>
+        <div class="field"><label>설명</label><textarea name="desc">${esc(p.desc)}</textarea></div>
+        <div class="field"><label>사장님 한마디 (손님한테 그대로 보여요)</label><textarea name="note">${esc(p.note)}</textarea></div>
+        <div class="field"><label>사진 주소 (선택, images/파일이름.jpg)</label><input name="image" value="${esc(p.image || "")}" placeholder="images/salmon.jpg"></div>
+        ${p.cat === "사료" || isNew ? `<div class="grid2"><div class="field"><label>사료 칼로리 (kcal/kg, 급여량 계산용)</label><input name="kcal" type="number" value="${p.kcal || ""}"></div><div class="field"><label>한 봉 무게 (kg)</label><input name="bagKg" type="number" step="0.1" value="${p.bagKg || ""}"></div></div>` : ""}
+        <div class="grid3"><div class="field"><label>재고</label><select name="stock"><option value="in" ${p.stock === "in" ? "selected" : ""}>있음</option><option value="low" ${p.stock === "low" ? "selected" : ""}>몇 개 안 남음</option><option value="out" ${p.stock === "out" ? "selected" : ""}>품절</option></select></div>
+          <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="sub" ${p.sub ? "checked" : ""}>정기배송</label></div></div>
+          <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="featured" ${p.featured ? "checked" : ""}>사장님 추천</label></div></div></div>
+        <button class="btn btn-ink btn-block">저장</button>
+        ${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delP">이 상품 삭제</button>'}
+      </form>`);
+    $("#pF", s).onsubmit = (e) => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const np = Object.assign({}, p, {
+        name: fd.get("name").trim(), cat: fd.get("cat"), price: +fd.get("price") || 0, unit: fd.get("unit").trim(),
+        pet: fd.getAll("pet"), life: fd.getAll("life"), size: fd.getAll("size"), concerns: fd.getAll("concerns"),
+        tags: fd.get("tags").split(",").map((x) => x.trim()).filter(Boolean), desc: fd.get("desc").trim(), note: fd.get("note").trim(),
+        image: fd.get("image").trim() || undefined, stock: fd.get("stock"), sub: !!fd.get("sub"), featured: !!fd.get("featured")
+      });
+      if (fd.get("kcal") != null) { np.kcal = +fd.get("kcal") || undefined; np.bagKg = +fd.get("bagKg") || undefined; }
+      if (!np.pet.length) { toast("강아지·고양이 중 하나는 골라주세요"); return; }
+      if (isNew) { np.id = "p" + Date.now().toString(36); D.products.unshift(np); } else D.products = D.products.map((x) => (x.id === p.id ? np : x));
+      save(); closeSheet(); toast("저장했어요"); products();
+    };
+    const del = $("#delP", s); if (del) del.onclick = () => { if (confirm(`'${p.name}' 삭제할까요?`)) { D.products = D.products.filter((x) => x.id !== p.id); save(); closeSheet(); products(); } };
+  }
+
+  /* 소식 */
+  function notices() {
+    $("#panel").innerHTML = `<div style="margin-bottom:14px"><button class="btn btn-ink btn-sm" id="newN">+ 소식 쓰기</button></div>
+      ${(D.notices || []).map((n) => `<div class="box" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><span class="st">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div><button class="btn btn-soft btn-sm" data-n="${n.id}">수정</button></div>`).join("") || '<div class="empty">아직 소식이 없어요. 할인, 입고 소식을 올려보세요.</div>'}`;
+    $("#newN").onclick = () => editN();
+    $$("[data-n]").forEach((b) => (b.onclick = () => editN(D.notices.find((n) => n.id === b.dataset.n))));
+  }
+  function editN(n) {
+    const isNew = !n; n = n || { id: "n" + Date.now().toString(36), tag: "이번 주", title: "", body: "", date: new Date().toISOString().slice(0, 10) };
+    const s = openSheet(`<h3>${isNew ? "소식 쓰기" : "소식 수정"}</h3><form id="nF">
+      <div class="grid2"><div class="field"><label>꼬리표</label><input name="tag" value="${esc(n.tag)}" placeholder="이번 주 / 입고 / 할인"></div><div class="field"><label>날짜</label><input name="date" type="date" value="${esc(n.date)}"></div></div>
+      <div class="field"><label>제목</label><input name="title" required value="${esc(n.title)}"></div>
+      <div class="field"><label>내용</label><textarea name="body">${esc(n.body)}</textarea></div>
+      <button class="btn btn-ink btn-block">저장</button>${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delN">삭제</button>'}</form>`);
+    $("#nF", s).onsubmit = (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const nn = Object.assign({}, n, f); D.notices = isNew ? [nn, ...(D.notices || [])] : D.notices.map((x) => (x.id === n.id ? nn : x)); save(); closeSheet(); notices(); };
+    const d = $("#delN", s); if (d) d.onclick = () => { D.notices = D.notices.filter((x) => x.id !== n.id); save(); closeSheet(); notices(); };
+  }
+
+  /* 매장 정보 */
+  function storeTab() {
+    const S = D.store;
+    $("#panel").innerHTML = `<form id="sF">
+      <div class="box"><h2>기본 정보</h2><div class="grid2">
+        <div class="field"><label>매장 이름</label><input name="name" value="${esc(S.name)}"></div>
+        <div class="field"><label>사장님 번호 (문의가 오는 번호)</label><input name="phone" value="${esc(S.phone)}"></div></div>
+        <div class="field" style="margin-top:12px"><label>주소</label><input name="address" value="${esc(S.address)}"></div>
+        <div class="field" style="margin-top:12px"><label>지도 검색어 (네이버·카카오맵에서 매장이 바로 나오는 이름)</label><input name="mapQuery" value="${esc(S.mapQuery)}"></div></div>
+      <div class="box"><h2>영업시간</h2><div class="grid2">
+        <div class="field"><label>평일</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="10:00 – 21:00"></div>
+        <div class="field"><label>주말·공휴일</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="10:00 – 20:00"></div></div>
+        <div class="grid3" style="margin-top:12px"><div class="field"><label>휴무</label><input name="closed" value="${esc(S.closed)}"></div><div class="field"><label>주차</label><input name="parking" value="${esc(S.parking)}"></div><div class="field"><label>배송 안내</label><input name="delivery" value="${esc(S.delivery)}"></div></div></div>
+      <div class="box"><h2>정기배송 혜택 (한 줄에 하나)</h2><div class="field"><textarea name="perks" style="min-height:120px">${esc((S.subscriptionPerks || []).join("\n"))}</textarea></div></div>
+      <div class="box"><h2>스탬프 · 확인 번호</h2><div class="grid3">
+        <div class="field"><label>모으면 선물 (개)</label><input name="stampGoal" type="number" value="${S.stampGoal}"></div>
+        <div class="field"><label>선물</label><input name="stampReward" value="${esc(S.stampReward)}"></div>
+        <div class="field"><label>스탬프 확인 번호</label><input name="stampPin" value="${esc(S.stampPin)}" inputmode="numeric"></div></div>
+        <div class="field" style="margin-top:12px;max-width:280px"><label>사장님 페이지 번호</label><input name="adminPin" value="${esc(S.adminPin || S.stampPin)}" inputmode="numeric"></div></div>
+      <button class="btn btn-ink">저장</button></form>`;
+    $("#sF").onsubmit = (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+      Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, closed: f.closed, parking: f.parking, delivery: f.delivery,
+        stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward, stampPin: f.stampPin, adminPin: f.adminPin,
+        subscriptionPerks: f.perks.split("\n").map((x) => x.trim()).filter(Boolean),
+        hours: [{ day: "평일", time: f.h0 }, { day: "주말·공휴일", time: f.h1 }] });
+      save(); toast("저장했어요");
+    };
+  }
+
+  /* 반영 */
+  function publish() {
+    $("#panel").innerHTML = `
+      <div class="banner">여기서 고친 내용은 지금 이 기기에만 저장돼 있어요. 손님 화면에 보이게 하려면 아래 1번 파일을 사이트의 <b>js/data.js</b>와 바꿔주세요. (Vercel에 연결해두면 파일만 올리면 1분 안에 바뀌어요)</div>
+      <div class="box"><h2>1. 사이트용 data.js 내려받기</h2><p class="muted" style="font-size:14px;margin-bottom:12px">받은 파일을 js 폴더에 덮어쓰면 끝이에요.</p><button class="btn btn-ink btn-sm" id="dl">data.js 내려받기</button></div>
+      <div class="box"><h2>2. 백업</h2><p class="muted" style="font-size:14px;margin-bottom:12px">다른 휴대폰·컴퓨터에서 이어서 고칠 때 백업 파일을 불러오면 돼요.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-line btn-sm" id="bk">백업 파일 받기</button><label class="btn btn-line btn-sm">백업 불러오기<input type="file" id="imp" accept=".json,.js" hidden></label></div></div>
+      <div class="box"><h2>3. 처음 상태로</h2><p class="muted" style="font-size:14px;margin-bottom:12px">이 기기에서 고친 걸 지우고 지금 사이트에 올라가 있는 내용으로 되돌려요.</p><button class="btn btn-soft btn-sm" id="rs">되돌리기</button></div>`;
+    const download = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+    $("#dl").onclick = () => { download("data.js", "/* 절미와 딱지 · 충주 펫마트 매장 데이터 (사장님 페이지에서 " + new Date().toLocaleString("ko-KR") + " 저장) */\nwindow.PM_DATA = " + JSON.stringify(D, null, 2) + ";\n", "text/javascript"); toast("내려받았어요. js 폴더에 덮어써주세요"); };
+    $("#bk").onclick = () => download(`펫마트-백업-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(D, null, 2), "application/json");
+    $("#imp").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return; let t = await f.text();
+      t = t.replace(/^[\s\S]*?window\.PM_DATA\s*=\s*/, "").replace(/;\s*$/, "");
+      try { const d = JSON.parse(t); if (!d.products || !d.store) throw 0; D = d; save(); toast("불러왔어요"); main(); } catch { toast("파일을 읽지 못했어요"); }
+    };
+    $("#rs").onclick = () => { if (confirm("이 기기에서 고친 내용을 지울까요?")) { localStorage.removeItem(KEY); D = clone(window.PM_DATA); dirty = false; main(); toast("되돌렸어요"); } };
+  }
+
+  /* QR */
+  function qr() {
+    const base = location.href.replace(/admin\.html.*$/, "");
+    $("#panel").innerHTML = `<div class="grid2" style="align-items:start">
+      <div class="box"><h2>카운터·진열대에 붙일 QR</h2><p class="muted" style="font-size:14px;margin-bottom:12px">사이트 주소를 넣고, 필요하면 바로 상담할 질문을 넣어두세요. 예) 사료 코너엔 "사료 추천", 모래 코너엔 "고양이 모래".</p>
+        <div class="field"><label>사이트 주소</label><input id="qBase" value="${esc(base)}"></div>
+        <div class="field" style="margin-top:10px"><label>바로 상담할 질문 (선택)</label><input id="qQ" placeholder="예) 고양이 모래 추천"></div>
+        <div class="field" style="margin-top:10px"><label>포스터 문구 (/ 로 줄바꿈)</label><input id="qT" value="우리 아이한테 뭐가 맞을지 / 폰으로 물어보세요"></div>
+        <button class="btn btn-ink btn-sm" style="margin-top:14px" onclick="window.print()">포스터 인쇄</button></div>
+      <div class="poster"><p class="eyebrow" style="justify-content:center">${esc(D.store.name)}</p><h3 id="pT"></h3><div id="qr"></div><p style="font-weight:600">절미와 딱지</p><p class="muted" style="font-size:13px">카메라로 찍으면 바로 열려요</p></div></div>`;
+    const draw = () => {
+      const q = $("#qQ").value.trim(); const url = $("#qBase").value.trim() + (q ? "?q=" + encodeURIComponent(q) : "");
+      $("#pT").innerHTML = esc($("#qT").value).replace(/\s*\/\s*/g, "<br>");
+      if (window.qrcode) { const c = qrcode(0, "M"); c.addData(url); c.make(); $("#qr").innerHTML = c.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); }
+      else $("#qr").textContent = url;
+    };
+    ["qBase", "qQ", "qT"].forEach((id) => ($("#" + id).oninput = draw)); draw();
+  }
+
+  lock();
+})();

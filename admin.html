@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>사장님 페이지 · 절미와 딱지</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body::before { display: none; }
+  .admin { max-width: 1100px; margin: 0 auto; padding: 28px 20px 120px; }
+  .a-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 26px; }
+  .a-top h1 { font-family: var(--serif); font-size: 28px; letter-spacing: -0.04em; }
+  .a-top .sp { flex: 1; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 12px 16px; font-weight: 600; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button.on { color: var(--ink); border-color: var(--ink); }
+  .panel { display: none; } .panel.on { display: block; }
+  .box { background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; padding: 22px; margin-bottom: 14px; }
+  .box h2 { font-size: 17px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th { text-align: left; font-size: 12.5px; color: var(--ink-3); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tr:hover td { background: #fff; }
+  .st { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--moss-2); color: var(--moss); white-space: nowrap; }
+  .st.low { background: var(--gold-3); color: #8a6420; } .st.out { background: var(--rust-2); color: var(--rust); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checks label { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; cursor: pointer; }
+  .checks input { accent-color: var(--ink); }
+  .stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .stat div { background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 18px; }
+  .stat b { font-family: var(--serif); font-size: 30px; display: block; letter-spacing: -0.03em; }
+  .stat span { font-size: 13px; color: var(--ink-3); }
+  .lock { min-height: 80vh; display: grid; place-items: center; }
+  .lock form { width: min(360px, 100%); display: grid; gap: 12px; text-align: center; }
+  .lock h1 { font-family: var(--serif); font-size: 28px; }
+  .poster { background: #fff; border-radius: 18px; padding: 40px; text-align: center; max-width: 420px; margin: 0 auto; border: 1px solid var(--line); }
+  .poster h3 { font-family: var(--serif); font-size: 30px; letter-spacing: -0.04em; line-height: 1.3; }
+  .poster #qr { margin: 22px auto; width: 220px; height: 220px; }
+  .poster #qr img, .poster #qr canvas { width: 100% !important; height: 100% !important; }
+  .banner { padding: 14px 16px; border-radius: 12px; background: var(--gold-3); font-size: 14.5px; margin-bottom: 14px; }
+  .dirty { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 8px 8px 8px 20px; align-items: center; gap: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .dirty.on { display: flex; }
+  @media (max-width: 760px) { .grid3, .grid2, .stat { grid-template-columns: 1fr 1fr; } td.hide, th.hide { display: none; } }
+  @media print { body * { visibility: hidden; } .poster, .poster * { visibility: visible; } .poster { position: fixed; inset: 0; border: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

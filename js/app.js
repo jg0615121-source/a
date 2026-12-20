@@ -1,0 +1,450 @@
+/* 절미와 딱지 · 손님 화면 */
+(function () {
+  "use strict";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+  const store = {
+    get: (k, d) => { try { const v = localStorage.getItem("pm_" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem("pm_" + k, JSON.stringify(v)); } catch {} }
+  };
+
+  // 사장님이 관리자 화면에서 미리보기 중이면 그 데이터로 보여줌
+  let DATA = window.PM_DATA;
+  if (/[?&]preview=1/.test(location.search)) { const d = store.get("admin_data"); if (d) DATA = d; }
+  const S = DATA.store, P = DATA.products;
+  const byId = (id) => P.find((p) => p.id === id);
+  const phoneDigits = S.phone.replace(/\D/g, "");
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  /* ---------- 아이콘 ---------- */
+  const G = {
+    사료: '<path d="M14 10h20l3 6v24a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V16z"/><path d="M11 16h26M19 26c0-2 2-4 5-4s5 2 5 4-2 5-5 5-5-3-5-5z"/>',
+    간식: '<path d="M15 33l18-18M12 30a4 4 0 1 1 5-5M18 36a4 4 0 1 1 -5-5M30 12a4 4 0 1 1 5 5M36 18a4 4 0 1 1 -5-5"/>',
+    영양제: '<rect x="9" y="18" width="30" height="12" rx="6" transform="rotate(-35 24 24)"/><path d="M19 17l10 14"/>',
+    모래: '<path d="M10 20h28l-3 18H13z"/><path d="M16 15c2-3 5-3 8 0s6 3 8 0"/><circle cx="18" cy="28" r="1"/><circle cx="25" cy="31" r="1"/><circle cx="30" cy="26" r="1"/>',
+    위생: '<path d="M20 8h8v5h-8zM18 13h12l2 6v19a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V19z"/><path d="M24 25c-2 3-3 4-3 6a3 3 0 0 0 6 0c0-2-1-3-3-6z"/>',
+    장난감: '<circle cx="24" cy="24" r="13"/><path d="M12 20c8 3 16 3 24 0M12 28c8-3 16-3 24 0"/>',
+    용품: '<path d="M14 34l12-12M26 22l4-10 6 6-10 4"/><path d="M12 36l2-2"/><circle cx="33" cy="15" r="1"/>'
+  };
+  const glyph = (cat) => `<svg class="glyph" viewBox="0 0 48 48" fill="none" stroke="#3a3a32" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${G[cat] || G.용품}</svg>`;
+  const I = {
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    paw: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>',
+    msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
+  };
+  const OWNER_FACE = '<svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#e6c98d"/><path d="M8 52c2-12 9-18 18-18s16 6 18 18z" fill="#c7903f"/><ellipse cx="26" cy="25" rx="12" ry="11.5" fill="#dca75a"/><path d="M15 20c-5 1-6 10-3 15 3 2 5-1 6-5z M37 20c5 1 6 10 3 15-3 2-5-1-6-5z" fill="#b97f33"/><ellipse cx="26" cy="30" rx="6" ry="4.5" fill="#f1d39c"/><ellipse cx="26" cy="28" rx="2.2" ry="1.6" fill="#2a2019"/><circle cx="21" cy="23" r="1.3" fill="#2a2019"/><circle cx="31" cy="23" r="1.3" fill="#2a2019"/></svg>';
+
+  /* ---------- 문자 · 전화 ---------- */
+  const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
+  const openSms = (body) => { location.href = smsHref(body); };
+  $$("[data-tel]").forEach((a) => (a.href = "tel:" + phoneDigits));
+  $$('[data-sms="general"]').forEach((a) => (a.href = smsHref(`[${S.name}] 안녕하세요, 문의드려요.\n\n`)));
+
+  function petLine(p) {
+    if (!p) return "";
+    const bits = [p.name, p.pet === "cat" ? "고양이" : "강아지", p.breed, p.age !== "" && p.age != null ? p.age + "살" : "", p.weight ? p.weight + "kg" : ""].filter(Boolean);
+    return bits.join(" · ") + (p.allergy ? ` (못 먹는 것: ${p.allergy})` : "");
+  }
+
+  /* ---------- 바인딩 ---------- */
+  function bind() {
+    $$("[data-bind]").forEach((el) => {
+      const v = el.dataset.bind.split(".").reduce((o, k) => (o ? o[k] : ""), DATA);
+      if (v != null) el.textContent = v;
+    });
+  }
+
+  /* ---------- 토스트 · 시트 ---------- */
+  let toastT;
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+  function openSheet(html) {
+    const s = $("#sheet"); s.innerHTML = `<button class="x" type="button" aria-label="닫기">${I.x}</button>` + html;
+    $("#sheetBg").classList.add("on"); s.classList.add("on"); document.body.style.overflow = "hidden";
+    $(".x", s).onclick = closeSheet; return s;
+  }
+  function closeSheet() { $("#sheetBg").classList.remove("on"); $("#sheet").classList.remove("on"); document.body.style.overflow = ""; }
+  $("#sheetBg").onclick = closeSheet;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+  /* ---------- 우리 아이 ---------- */
+  let pets = store.get("pets", []);
+  let activeId = store.get("activePet", pets[0] && pets[0].id);
+  const activePet = () => pets.find((p) => p.id === activeId) || null;
+  function derive(p) {
+    const age = parseFloat(p.age); const w = parseFloat(p.weight);
+    p.life = isNaN(age) ? null : age < 1 ? "puppy" : age >= (p.pet === "cat" ? 10 : 8) ? "senior" : "adult";
+    p.size = p.pet === "dog" && !isNaN(w) ? (w < 10 ? "small" : w < 25 ? "medium" : "large") : null;
+    return p;
+  }
+  function renderPets() {
+    const a = activePet();
+    const pill = $("#petPill");
+    pill.innerHTML = a ? `<span class="av">${esc(a.name[0])}</span><span>${esc(a.name)}</span>` : `<span class="av">+</span><span>우리 아이 등록</span>`;
+    const g = $("#greet");
+    if (a) { g.textContent = `${a.name} 보호자님, 어서 오세요. ${a.name} 기준으로 골라드릴게요.`; g.classList.add("on"); } else g.classList.remove("on");
+    $("#petList").innerHTML = pets.map((p) => `
+      <button type="button" class="pet-card ${p.id === activeId ? "active" : ""}" data-id="${p.id}">
+        <span class="av ${p.pet}">${esc(p.name[0])}</span>
+        <span><b>${esc(p.name)}</b><span>${esc(petLine(p).split(" · ").slice(1).join(" · "))}</span></span>
+        <span class="tag">${p.id === activeId ? "상담 기준" : "수정"}</span>
+      </button>`).join("") + `<button type="button" class="pet-card pet-add" data-add>+ ${pets.length ? "한 마리 더 등록" : "우리 아이 등록하기"}</button>`;
+    $$("#petList .pet-card").forEach((b) => b.onclick = () => {
+      if (b.dataset.add != null) return petForm();
+      if (b.dataset.id !== activeId) { activeId = b.dataset.id; store.set("activePet", activeId); renderPets(); toast(`${activePet().name} 기준으로 상담할게요`); }
+      else petForm(activePet());
+    });
+  }
+  function petForm(p) {
+    p = p || { pet: "dog" };
+    const s = openSheet(`
+      <h3>${p.id ? esc(p.name) + " 정보 수정" : "우리 아이 등록"}</h3>
+      <p class="sub-t">이 휴대폰에만 저장되고, 상담할 때 자동으로 반영돼요.</p>
+      <form id="petF">
+        <div class="opt"><input type="radio" name="pet" id="pDog" value="dog" ${p.pet !== "cat" ? "checked" : ""}><label for="pDog">강아지</label><input type="radio" name="pet" id="pCat" value="cat" ${p.pet === "cat" ? "checked" : ""}><label for="pCat">고양이</label></div>
+        <div class="row2"><div class="field"><label>이름</label><input name="name" required maxlength="12" value="${esc(p.name || "")}" placeholder="보리"></div>
+        <div class="field"><label>품종</label><input name="breed" maxlength="16" value="${esc(p.breed || "")}" placeholder="말티즈"></div></div>
+        <div class="row2"><div class="field"><label>나이 (살)</label><input name="age" type="number" step="0.5" min="0" max="30" inputmode="decimal" value="${esc(p.age ?? "")}" placeholder="3"></div>
+        <div class="field"><label>몸무게 (kg)</label><input name="weight" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(p.weight || "")}" placeholder="4.2"></div></div>
+        <div class="field"><label>못 먹는 것 · 알러지</label><input name="allergy" maxlength="30" value="${esc(p.allergy || "")}" placeholder="예) 닭고기"></div>
+        <div class="field"><label>생일 (선택)</label><input name="birthday" type="date" value="${esc(p.birthday || "")}"></div>
+        <button class="btn btn-ink btn-block" type="submit">저장하기</button>
+        ${p.id ? '<button class="btn btn-soft btn-block" type="button" id="petDel">삭제</button>' : ""}
+      </form>`);
+    $("#petF", s).onsubmit = (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      const np = derive(Object.assign({}, p, f, { id: p.id || "p" + Date.now() }));
+      pets = p.id ? pets.map((x) => (x.id === p.id ? np : x)) : [...pets, np];
+      activeId = np.id; store.set("pets", pets); store.set("activePet", activeId);
+      renderPets(); fillFeedFromPet(); closeSheet(); toast(`${np.name} 등록했어요`);
+    };
+    const del = $("#petDel", s);
+    if (del) del.onclick = () => { pets = pets.filter((x) => x.id !== p.id); activeId = pets[0] && pets[0].id; store.set("pets", pets); store.set("activePet", activeId); renderPets(); closeSheet(); };
+  }
+  $("#petPill").onclick = () => (activePet() ? document.getElementById("pets").scrollIntoView() : petForm());
+
+  // 생일 축하
+  function birthdayCheck() {
+    const today = new Date(); const md = (today.getMonth() + 1) + "-" + today.getDate();
+    const b = pets.find((p) => p.birthday && (() => { const d = new Date(p.birthday); return (d.getMonth() + 1) + "-" + d.getDate() === md; })());
+    if (b) setTimeout(() => toast(`오늘 ${b.name} 생일이네요. 매장 오시면 간식 하나 챙겨드릴게요`), 1200);
+  }
+
+  /* ---------- 상품 카드 ---------- */
+  let cart = store.get("cart", {});
+  function cardHTML(p, reason) {
+    const flag = p.stock === "out" ? '<span class="flag out">품절</span>' : p.stock === "low" ? '<span class="flag low">몇 개 안 남았어요</span>' : p.featured ? '<span class="flag pick">사장님 추천</span>' : "";
+    const pets = p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·");
+    return `<article class="card" data-id="${p.id}">
+      <div class="card-visual v-${p.cat}" data-open>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : glyph(p.cat)}${flag}</div>
+      <div class="card-body">
+        <div class="card-meta"><span>${esc(p.cat)}</span><span>· ${esc(p.unit)}</span><span>· ${pets}</span></div>
+        <h3 data-open>${esc(p.name)}</h3>
+        ${reason ? `<div class="why">${esc(reason)}</div>` : ""}
+        ${p.note ? `<p class="quote">“${esc(p.note)}”</p>` : ""}
+        <div class="card-foot"><span class="price">${won(p.price)}</span><button type="button" class="add ${cart[p.id] ? "added" : ""}" data-add>${cart[p.id] ? "담았어요" : "픽업 담기"}</button></div>
+      </div></article>`;
+  }
+  function wireCards(root) {
+    $$(".card", root).forEach((c) => {
+      const p = byId(c.dataset.id);
+      $$("[data-open]", c).forEach((el) => (el.onclick = () => detail(p)));
+      $("[data-add]", c).onclick = () => toggleCart(p.id);
+    });
+  }
+  function detail(p) {
+    const s = openSheet(`
+      <div class="detail-visual v-${p.cat}">${p.image ? `<img src="${esc(p.image)}" alt="">` : glyph(p.cat)}</div>
+      <h3>${esc(p.name)}</h3>
+      <p class="sub-t">${esc(p.cat)} · ${esc(p.unit)} · ${won(p.price)}${p.stock === "low" ? " · 몇 개 안 남았어요" : p.stock === "out" ? " · 지금 품절" : ""}</p>
+      <div class="stack">
+        <p>${esc(p.desc)}</p>
+        ${p.note ? `<div class="owner-say"><small>사장님 한마디</small>${esc(p.note)}</div>` : ""}
+        <button class="btn btn-ink btn-block" type="button" id="dAdd">${cart[p.id] ? "픽업 목록에 담겨 있어요" : "픽업 목록에 담기"}</button>
+        <div class="row2">
+          <button class="btn btn-line" type="button" id="dAsk">이 상품 문의</button>
+          ${p.sub ? '<button class="btn btn-line" type="button" id="dSub">정기배송</button>' : '<a class="btn btn-line" data-tel href="tel:' + phoneDigits + '">전화</a>'}
+        </div>
+      </div>`);
+    $("#dAdd", s).onclick = () => { if (!cart[p.id]) toggleCart(p.id); closeSheet(); };
+    $("#dAsk", s).onclick = () => openSms(`[${S.name} 상품 문의]\n${p.name} (${p.unit})\n${activePet() ? "우리 아이: " + petLine(activePet()) + "\n" : ""}\n문의 내용: `);
+    const sb = $("#dSub", s); if (sb) sb.onclick = () => { closeSheet(); subSelected.add(p.id); renderSubPicks(); document.getElementById("subscribe").scrollIntoView(); };
+  }
+
+  /* ---------- 픽업 목록 ---------- */
+  function syncCart() {
+    store.set("cart", cart);
+    const n = Object.values(cart).reduce((a, b) => a + b, 0);
+    $$("[data-cart-count]").forEach((el) => (el.textContent = n || ""));
+    $$(".card").forEach((c) => { const b = $("[data-add]", c); if (!b) return; const on = !!cart[c.dataset.id]; b.classList.toggle("added", on); b.textContent = on ? "담았어요" : "픽업 담기"; });
+  }
+  function toggleCart(id) {
+    if (cart[id]) { delete cart[id]; toast("픽업 목록에서 뺐어요"); }
+    else { cart[id] = 1; toast("픽업 목록에 담았어요"); }
+    syncCart();
+  }
+  function cartSheet() {
+    const ids = Object.keys(cart).filter(byId);
+    if (!ids.length) {
+      openSheet(`<h3>픽업 목록이 비어 있어요</h3><p class="sub-t">상품에서 ‘픽업 담기’를 누르면 여기에 모여요. 한 번에 사장님께 보내면 미리 챙겨두세요.</p><div class="stack"><a class="btn btn-ink btn-block" href="#shop" id="goShop">상품 보러 가기</a></div>`);
+      $("#goShop").onclick = closeSheet; return;
+    }
+    const total = ids.reduce((a, id) => a + byId(id).price * cart[id], 0);
+    const t = new Date(); const today = t.toISOString().slice(0, 10);
+    const s = openSheet(`
+      <h3>픽업 요청</h3><p class="sub-t">보내두시면 오실 때 계산만 하고 가져가실 수 있게 챙겨둘게요.</p>
+      <div style="margin-top:14px">${ids.map((id) => { const p = byId(id); return `<div class="cart-item" data-id="${id}"><div><b>${esc(p.name)}</b><span>${esc(p.unit)} · ${won(p.price)}</span></div><div class="qty"><button type="button" data-d="-1">−</button><output>${cart[id]}</output><button type="button" data-d="1">+</button></div></div>`; }).join("")}</div>
+      <form id="pickF">
+        <div class="total"><span>예상 금액</span><span>${won(total)}</span></div>
+        <div class="row2"><div class="field"><label>오실 날</label><input name="day" type="date" min="${today}" value="${today}" required></div>
+        <div class="field"><label>시간쯤</label><select name="time"><option>오전</option><option>12–3시</option><option selected>3–6시</option><option>6시 이후</option></select></div></div>
+        <div class="row2"><div class="field"><label>성함</label><input name="name" required placeholder="홍길동" value="${esc(store.get("myName", ""))}"></div>
+        <div class="field"><label>받는 방법</label><select name="how"><option>매장 픽업</option><option>배달 문의</option></select></div></div>
+        <button class="btn btn-ink btn-block" type="submit">사장님께 문자로 보내기</button>
+      </form>`);
+    $$(".cart-item", s).forEach((row) => $$("[data-d]", row).forEach((b) => (b.onclick = () => {
+      const id = row.dataset.id; cart[id] = (cart[id] || 0) + (+b.dataset.d); if (cart[id] <= 0) delete cart[id]; syncCart(); cartSheet();
+    })));
+    $("#pickF", s).onsubmit = (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); store.set("myName", f.name);
+      const d = new Date(f.day); const dd = `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`;
+      openSms(`[${S.name} 픽업 요청]\n${f.name}님 · ${dd} ${f.time} · ${f.how}\n\n${ids.map((id) => `- ${byId(id).name} ${byId(id).unit} × ${cart[id]}`).join("\n")}\n\n예상 ${won(total)}${activePet() ? "\n우리 아이: " + petLine(activePet()) : ""}`);
+    };
+  }
+  $("#cartBtn").onclick = cartSheet; $("#dockCart").onclick = cartSheet;
+
+  /* ---------- 상담 ---------- */
+  const input = $("#askInput"), send = $("#askSend"), ans = $("#answer");
+  let history = store.get("history", []);
+  let lastResult = null;
+  const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; send.disabled = !input.value.trim(); };
+  input.addEventListener("input", grow);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (input.value.trim()) ask(input.value.trim()); } });
+  $("#askForm").onsubmit = (e) => { e.preventDefault(); if (input.value.trim()) ask(input.value.trim()); };
+  $$("#quickChips .chip").forEach((c) => (c.onclick = () => { input.value = c.textContent; grow(); ask(c.textContent); }));
+
+  function renderHistory() {
+    const h = $("#history");
+    if (!history.length) { h.innerHTML = ""; return; }
+    h.innerHTML = `<span>지난 상담</span>` + history.slice(0, 4).map((q, i) => `<button type="button" data-i="${i}">${esc(q.length > 18 ? q.slice(0, 18) + "…" : q)}</button>`).join("");
+    $$("button", h).forEach((b) => (b.onclick = () => { const q = history[+b.dataset.i]; input.value = q; grow(); ask(q); }));
+  }
+
+  async function tryAI(q, pet) {
+    const C = window.PM_CONFIG || {};
+    if (!C.aiEndpoint || location.protocol === "file:") return null;
+    const catalog = P.filter((p) => p.stock !== "out").map((p) => ({ id: p.id, name: p.name, cat: p.cat, pet: p.pet, life: p.life, size: p.size, concerns: p.concerns, tags: p.tags, price: p.price, unit: p.unit, desc: p.desc, note: p.note }));
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), C.aiTimeoutMs || 9000);
+    try {
+      const r = await fetch(C.aiEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+        body: JSON.stringify({ query: q, catalog, pet: pet ? { name: pet.name, pet: pet.pet, breed: pet.breed, age: pet.age, weight: pet.weight, allergy: pet.allergy } : null }) });
+      if (!r.ok) return null;
+      const j = await r.json();
+      const items = (j.picks || []).map((x) => ({ product: byId(x.id), reason: x.reason })).filter((x) => x.product);
+      if (!j.lead) return null;
+      return { lead: j.lead, tip: j.tip || "", items, parsed: PMEngine.parse(q, pet), source: "ai" };
+    } catch { return null; } finally { clearTimeout(t); }
+  }
+
+  async function ask(q) {
+    history = [q, ...history.filter((x) => x !== q)].slice(0, 8); store.set("history", history); renderHistory();
+    ans.classList.add("on");
+    ans.innerHTML = `<div class="note"><div class="who">${OWNER_FACE}</div><div><div class="name">충주 펫마트 사장님</div><div class="typing"><i></i><i></i><i></i></div></div></div>`;
+    ans.scrollIntoView({ behavior: "smooth", block: "start" });
+    const pet = activePet();
+    const started = Date.now();
+    let res = await tryAI(q, pet);
+    if (!res) res = PMEngine.recommend(q, P, pet, 4);
+    const wait = 700 - (Date.now() - started); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastResult = Object.assign({ q }, res);
+    renderAnswer(lastResult);
+  }
+
+  function renderAnswer(r) {
+    const pet = activePet();
+    ans.innerHTML = `
+      <div class="note"><div class="who">${OWNER_FACE}</div><div>
+        <div class="name">충주 펫마트 사장님</div>
+        <p class="lead">${esc(r.lead)}</p>
+        ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
+      </div></div>
+      ${r.items.length ? `<div class="picks">${r.items.map((x) => cardHTML(x.product, x.reason)).join("")}</div>` : ""}
+      <div class="answer-cta">
+        <p>이대로 사장님께 보내두시면 확인하고 답장 드려요.<small>${pet ? esc(pet.name) + " 정보도 같이 보내져요 · " : ""}문자 앱이 열려요</small></p>
+        <button class="btn btn-gold" type="button" id="sendRec">${I.msg} 사장님께 보내기</button>
+        ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
+      </div>`;
+    wireCards(ans);
+    $("#sendRec").onclick = () => openSms(recBody(r, false));
+    const sb = $("#subRec"); if (sb) sb.onclick = () => openSms(recBody(r, true));
+  }
+  function recBody(r, sub) {
+    const pet = activePet();
+    const lines = [`[${S.name} ${sub ? "정기배송" : "상담"} 문의]`, `질문: ${r.q}`];
+    if (pet) lines.push(`우리 아이: ${petLine(pet)}`);
+    if (r.items.length) { lines.push("", "추천받은 상품"); r.items.forEach((x) => lines.push(`- ${x.product.name} ${x.product.unit} (${won(x.product.price)})`)); }
+    lines.push("", sub ? "이 중에서 정기배송 받고 싶어요. 주기랑 가격 알려주세요." : "더 여쭤보고 싶어요.");
+    return lines.join("\n");
+  }
+
+  /* ---------- 상품 목록 ---------- */
+  const filt = { pet: "all", cat: "all", q: "" };
+  const cats = ["all", ...new Set(P.map((p) => p.cat))];
+  $("#catSeg").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${c === "all" ? "on" : ""}">${c === "all" ? "모든 종류" : c}</button>`).join("");
+  function seg(id, key) { $$(`#${id} button`).forEach((b) => (b.onclick = () => { $$(`#${id} button`).forEach((x) => x.classList.remove("on")); b.classList.add("on"); filt[key] = b.dataset.v; renderGrid(); })); }
+  seg("petSeg", "pet"); seg("catSeg", "cat");
+  $("#searchInput").addEventListener("input", (e) => { filt.q = e.target.value.trim(); renderGrid(); });
+  function renderGrid() {
+    const q = filt.q.toLowerCase();
+    let list = P.filter((p) => (filt.pet === "all" || p.pet.includes(filt.pet)) && (filt.cat === "all" || p.cat === filt.cat));
+    if (q) list = list.filter((p) => [p.name, p.desc, p.note, p.cat, ...(p.tags || []), ...(p.concerns || [])].join(" ").toLowerCase().includes(q));
+    list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (a.stock === "out") - (b.stock === "out"));
+    $("#grid").innerHTML = list.length ? list.map((p) => cardHTML(p)).join("") : `<div class="empty">찾는 상품이 없네요. <a href="${smsHref(`[${S.name}] '${filt.q}' 찾고 있어요. 구할 수 있을까요?`)}" style="text-decoration:underline">사장님께 구해달라고 문자 보내기</a></div>`;
+    wireCards($("#grid"));
+  }
+
+  /* ---------- 급여량 계산 ---------- */
+  const foods = P.filter((p) => p.kcal);
+  function fillFoods() {
+    const t = $("#fType").value;
+    $("#fFood").innerHTML = foods.filter((f) => f.pet.includes(t)).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("") + `<option value="custom">다른 사료 (평균 3,600kcal/kg)</option>`;
+  }
+  const FACTOR = { dog: { neutered: 1.6, intact: 1.8, puppy: 2.5, senior: 1.4, diet: 1.0, active: 2.2 }, cat: { neutered: 1.2, intact: 1.4, puppy: 2.5, senior: 1.1, diet: 0.8, active: 1.6 } };
+  let lastDaily = 0;
+  function calcFeed() {
+    const w = parseFloat($("#fWeight").value); const t = $("#fType").value; const st = $("#fStage").value;
+    const f = byId($("#fFood").value); const kcalKg = f ? f.kcal : 3600;
+    if (!(w > 0)) { $("#feedOut").innerHTML = `<div class="big">— <small>g / 하루</small></div><p>몸무게를 넣어주세요.</p>`; return; }
+    const der = 70 * Math.pow(w, 0.75) * FACTOR[t][st];
+    const g = Math.round((der / kcalKg) * 1000); lastDaily = g;
+    const cup = Math.round((g / 85) * 10) / 10;
+    let extra = ""; if (f && f.bagKg) { const days = Math.floor((f.bagKg * 1000) / g); extra = ` · 이 사료 한 봉(${f.unit})이면 약 ${days}일`; }
+    $("#feedOut").innerHTML = `<div class="big">${g}<small>g / 하루</small></div><p>종이컵 약 ${cup}컵 · 하루 ${Math.round(der)}kcal${extra}</p><p style="margin-top:8px"><button type="button" class="chip" id="toRun">이 양으로 떨어지는 날 계산 →</button></p>`;
+    $("#toRun").onclick = () => { $("#rDaily").value = g; if (f && f.bagKg) $("#rBag").value = f.bagKg; calcRun(); $("#rBag").closest(".tool").scrollIntoView({ behavior: "smooth", block: "center" }); };
+  }
+  function fillFeedFromPet() {
+    const a = activePet(); if (!a) return;
+    $("#fType").value = a.pet; fillFoods();
+    if (a.weight) $("#fWeight").value = a.weight;
+    if (a.life === "puppy") $("#fStage").value = "puppy"; else if (a.life === "senior") $("#fStage").value = "senior";
+    calcFeed();
+  }
+  ["fWeight", "fStage", "fFood"].forEach((id) => $("#" + id).addEventListener("input", calcFeed));
+  $("#fType").addEventListener("change", () => { fillFoods(); calcFeed(); });
+
+  /* ---------- 떨어지는 날 ---------- */
+  let runDate = null;
+  const fmt = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
+  function calcRun() {
+    const bag = parseFloat($("#rBag").value), daily = parseFloat($("#rDaily").value), start = $("#rStart").value;
+    store.set("run", { bag: $("#rBag").value, daily: $("#rDaily").value, start });
+    if (!(bag > 0 && daily > 0 && start)) { $("#runOut").innerHTML = `<div class="big">—</div><p>봉지 크기와 하루 양을 넣어주세요.</p>`; $("#icsBtn").disabled = true; runDate = null; return; }
+    const days = Math.floor((bag * 1000) / daily);
+    runDate = new Date(start); runDate.setDate(runDate.getDate() + days);
+    const left = Math.ceil((runDate - new Date(new Date().toDateString())) / 864e5);
+    const msg = left < 0 ? "이미 떨어졌을 시기예요." : left <= 3 ? `${left}일 남았어요. 지금 챙겨두시는 게 좋아요.` : `앞으로 ${left}일 남았어요.`;
+    $("#runOut").innerHTML = `<div class="big">${fmt(runDate)}</div><p>한 봉으로 ${days}일 · ${msg}</p>`;
+    $("#icsBtn").disabled = false;
+  }
+  ["rBag", "rDaily", "rStart"].forEach((id) => $("#" + id).addEventListener("input", calcRun));
+  $("#icsBtn").onclick = () => {
+    if (!runDate) return;
+    const remind = new Date(runDate); remind.setDate(remind.getDate() - 3);
+    const d = (x) => x.toISOString().slice(0, 10).replace(/-/g, "");
+    const end = new Date(remind); end.setDate(end.getDate() + 1);
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//jeolmi-ddakji//KO", "BEGIN:VEVENT", `UID:${Date.now()}@jeolmi-ddakji`, `DTSTAMP:${d(new Date())}T000000Z`,
+      `DTSTART;VALUE=DATE:${d(remind)}`, `DTEND;VALUE=DATE:${d(end)}`, `SUMMARY:사료 3일 뒤 떨어져요 · ${S.name}`,
+      `DESCRIPTION:${S.name} ${S.phone} 으로 문자 주시면 챙겨둘게요.`, "BEGIN:VALARM", "TRIGGER:PT10H", "ACTION:DISPLAY", "DESCRIPTION:사료 주문할 때예요", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "사료-알림.ics"; a.click();
+    toast(`${fmt(remind)}에 알려드릴게요`);
+  };
+  $("#runSubBtn").onclick = () => { document.getElementById("subscribe").scrollIntoView(); if (runDate) $("#sMemo").value = `지금 사료가 ${fmt(runDate)}쯤 떨어져요. 그 전에 받고 싶어요.`; };
+
+  /* ---------- 스탬프 ---------- */
+  let stamps = store.get("stamps", 0);
+  const PAW = '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>';
+  function renderStamps() {
+    const goal = S.stampGoal || 10;
+    $("#stampDesc").textContent = `${goal}개 모으면 ${S.stampReward}. 매장에서 구매하실 때 사장님이 찍어드려요.`;
+    $("#stamps").innerHTML = Array.from({ length: goal }, (_, i) => i < stamps ? `<i class="on">${PAW}</i>` : `<i class="${i === goal - 1 ? "gift" : ""}">${i === goal - 1 ? "선물" : i + 1}</i>`).join("");
+    $("#stampBtn").textContent = stamps >= goal ? "선물 받기" : "스탬프 받기";
+  }
+  $("#stampBtn").onclick = () => {
+    const goal = S.stampGoal || 10; const full = stamps >= goal;
+    const s = openSheet(`<h3>${full ? "선물 받을 차례예요" : "스탬프 받기"}</h3><p class="sub-t">${full ? `${S.stampReward}. 사장님께 이 화면을 보여주세요.` : "계산하실 때 이 화면을 사장님께 보여주세요."}</p>
+      <form id="stF"><div class="field"><label>사장님 확인 번호</label><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="사장님이 입력해요"></div>
+      ${full ? "" : `<div class="field"><label>몇 개</label><select name="n"><option>1</option><option>2</option><option>3</option></select></div>`}
+      <button class="btn btn-ink btn-block" type="submit">${full ? "선물 받고 새로 시작" : "찍기"}</button></form>`);
+    $("#stF", s).onsubmit = (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+      if (f.pin !== String(S.stampPin)) { toast("번호가 맞지 않아요"); return; }
+      stamps = full ? 0 : Math.min(goal, stamps + (+f.n || 1)); store.set("stamps", stamps); renderStamps(); closeSheet();
+      toast(full ? "선물 챙겨드릴게요. 감사합니다" : stamps >= goal ? "다 모았어요! 다음엔 선물 받으세요" : `스탬프 ${stamps}개째예요`);
+    };
+  };
+
+  /* ---------- 정기배송 ---------- */
+  const subSelected = new Set();
+  function renderSubPicks() {
+    const subs = P.filter((p) => p.sub);
+    $("#subPicks").innerHTML = subs.map((p) => `<button type="button" class="chip ${subSelected.has(p.id) ? "on" : ""}" data-id="${p.id}">${esc(p.name.replace(/\s*\(.*\)/, ""))}</button>`).join("");
+    $$("#subPicks .chip").forEach((c) => (c.onclick = () => { subSelected.has(c.dataset.id) ? subSelected.delete(c.dataset.id) : subSelected.add(c.dataset.id); c.classList.toggle("on"); }));
+  }
+  $("#subForm").onsubmit = (e) => {
+    e.preventDefault();
+    const items = [...subSelected].map(byId).filter(Boolean);
+    const name = $("#sName").value.trim(); if (name) store.set("myName", name);
+    const body = [`[${S.name} 정기배송 문의]`, `${name || "손님"}${$("#sArea").value ? " · " + $("#sArea").value : ""}`, `주기: ${$("#sCycle").value} · ${$("#sHow").value}`];
+    if (items.length) { body.push("", "받고 싶은 상품"); items.forEach((p) => body.push(`- ${p.name} ${p.unit}`)); }
+    if (activePet()) body.push("", "우리 아이: " + petLine(activePet()));
+    if ($("#sMemo").value.trim()) body.push("", $("#sMemo").value.trim());
+    openSms(body.join("\n"));
+  };
+
+  /* ---------- 소식 · 매장 ---------- */
+  function renderStatic() {
+    $("#perks").innerHTML = (S.subscriptionPerks || []).map((x) => `<li>${esc(x)}</li>`).join("");
+    $("#newsList").innerHTML = (DATA.notices || []).map((n) => `<article class="reveal"><span class="tag">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><time>${esc((n.date || "").replace(/-/g, ". "))}</time></article>`).join("");
+    if (!(DATA.notices || []).length) $("#news").style.display = "none";
+    $("#infoList").innerHTML = `
+      <dt>매장</dt><dd><b>${esc(S.branch || S.name)}</b></dd>
+      <dt>위치</dt><dd>${esc(S.address)}</dd>
+      <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}<br><span class="muted">${esc(S.closed || "")}</span></dd>
+      <dt>지금</dt><dd id="openNow"></dd>
+      <dt>주차</dt><dd>${esc(S.parking || "")}</dd>
+      <dt>배송</dt><dd>${esc(S.delivery || "")}</dd>`;
+    $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
+    $("#kakaoMap").href = "https://map.kakao.com/?q=" + encodeURIComponent(S.mapQuery || S.name);
+    openNow();
+  }
+  function openNow() {
+    const now = new Date(); const wk = now.getDay() === 0 || now.getDay() === 6;
+    const h = S.hours[wk && S.hours[1] ? 1 : 0]; const m = (h.time || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
+    const el = $("#openNow"); if (!m || !el) return;
+    const cur = now.getHours() * 60 + now.getMinutes(), o = +m[1] * 60 + +m[2], c = +m[3] * 60 + +m[4];
+    el.innerHTML = cur >= o && cur < c ? `<b style="color:var(--moss)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--rust)">영업 전·후</b> · 문자는 언제든 남겨주세요`;
+  }
+
+  /* ---------- 스크롤 효과 ---------- */
+  function effects() {
+    const top = $("#top");
+    addEventListener("scroll", () => top.classList.toggle("scrolled", scrollY > 8), { passive: true });
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+      $$(".reveal").forEach((el) => io.observe(el));
+    } else $$(".reveal").forEach((el) => el.classList.add("in"));
+  }
+
+  /* ---------- 시작 ---------- */
+  bind(); renderStatic(); renderPets(); renderHistory(); renderGrid(); syncCart();
+  fillFoods(); fillFeedFromPet(); renderStamps(); renderSubPicks(); effects(); birthdayCheck();
+  const run = store.get("run", null);
+  $("#rStart").value = (run && run.start) || new Date().toISOString().slice(0, 10);
+  if (run) { $("#rBag").value = run.bag || ""; $("#rDaily").value = run.daily || ""; }
+  calcRun();
+  // QR로 들어온 경우 ?q=질문 바로 상담
+  const qp = new URLSearchParams(location.search).get("q");
+  if (qp) { input.value = qp; grow(); ask(qp); }
+})();
