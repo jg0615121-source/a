@@ -446,3 +446,15 @@ body[data-mode="cat"] .mcard.cat:has(img) { display: block; }
   .mphoto { aspect-ratio: 1 / .92; }
   .mphoto img { object-position: 50% 45%; }
 }
+
+/* 이름은 사진 아래에, 사진은 가리지 않게 */
+.mcap, .mcap { margin: 14px 2px 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; grid-template-columns: 1fr auto; }
+.mcap b { font-size: 26px; }
+.mig { background: #fff; border: 1px solid var(--line, #eee); }
+.mphoto img { object-position: 50% 45%; }
+@media (max-width: 520px) { .mcap b { font-size: 22px; } .mphoto { aspect-ratio: 1 / .9; } }
+/* 초록 점 대신 평범한 글씨 */
+.open-dot::before { display: none; }
+.open-dot { color: var(--ink) !important; font-weight: 700; }
+/* 매장 정보 줄: 눈에 띄지 않게 */
+.store-strip .open-dot, .store-strip .ss-item { color: var(--ink-3) !important; font-weight: 500 !important; font-size: 13.5px; }

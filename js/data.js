@@ -24,8 +24,8 @@ window.PM_DATA = {
     mapQuery: "펫마트 충주용산점",
     stampGoal: 10,
     stampReward: "",
-    stampPinHash: "527d74ab23d82eb9664e3b6c5bf8edb8029cacb7fcba2cf0250042a49a883d56",
-    adminPinHash: "a05c17c717c572673883f7d563fdc8d0cdee25fbae79cf8879f37e94dc3a4ae0",
+    stampPinHash: "",
+    adminPinHash: "",
     subscriptionPerks: []
   },
 

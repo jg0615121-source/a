@@ -8,14 +8,49 @@
   const KEY = "pm_admin_data";
   const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm:" + t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  let D = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || clone(window.PM_DATA); } catch { return clone(window.PM_DATA); } })();
-  let dirty = !!localStorage.getItem(KEY) && JSON.stringify(D) !== JSON.stringify(window.PM_DATA);
+  const DB = window.PM_DB || { on: false };
+  // 데이터베이스가 연결돼 있으면 항상 서버 내용이 기준
+  let D = DB.on ? clone(window.PM_DATA) : (() => { try { return JSON.parse(localStorage.getItem(KEY)) || clone(window.PM_DATA); } catch { return clone(window.PM_DATA); } })();
+  let dirty = !DB.on && !!localStorage.getItem(KEY) && JSON.stringify(D) !== JSON.stringify(window.PM_DATA);
+  const pinHash = () => sessionStorage.getItem("pm_admin_h") || "";
 
   const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
   const CONCERNS = ["관절", "피부", "털", "소화", "배변", "체중", "치아", "눈물", "알러지", "스트레스", "입맛", "요로", "헤어볼", "면역", "산책"];
   const app = $("#app");
 
-  function save() { localStorage.setItem(KEY, JSON.stringify(D)); dirty = true; $("#dirtyBar") && $("#dirtyBar").classList.add("on"); }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {}
+    if (DB.on) { clearTimeout(pushT); setSync("저장 중…"); pushT = setTimeout(push, 700); return; }
+    dirty = true; $("#dirtyBar") && $("#dirtyBar").classList.add("on");
+  }
+  let pushT, pushing = false, again = false;
+  function setSync(t, bad) { const el = $("#sync"); if (el) { el.textContent = t; el.classList.toggle("bad", !!bad); } }
+  // 사진(data:)은 따로 올리고 번호로 바꿔서 저장
+  async function packImages(o) {
+    if (typeof o === "string") {
+      if (!o.startsWith("data:image/")) return o;
+      let id = DB.imageId(o);
+      if (!id) { id = await DB.rpc("admin_put_image", { pin_hash: pinHash(), img: o }); if (!id) throw new Error("wrong_pin"); DB.rememberImage(o, id); }
+      return "db:" + id;
+    }
+    if (Array.isArray(o)) { const out = []; for (const x of o) out.push(await packImages(x)); return out; }
+    if (o && typeof o === "object") { const n = {}; for (const k in o) n[k] = await packImages(o[k]); return n; }
+    return o;
+  }
+  async function push() {
+    if (pushing) { again = true; return; }
+    pushing = true;
+    try {
+      const data = await packImages(clone(D));
+      data.store.adminPinHash = undefined; data.store.stampPinHash = undefined;
+      const at = await DB.rpc("admin_save", { pin_hash: pinHash(), new_data: data });
+      if (!at) throw new Error("wrong_pin");
+      setSync("손님 화면에 반영됐어요 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) {
+      if (/wrong_pin|too_many/.test(e.message)) { sessionStorage.removeItem("pm_admin_h"); toast("확인 번호가 바뀌었어요. 다시 들어와 주세요"); setTimeout(lock, 800); }
+      else setSync("저장이 안 됐어요. 인터넷 연결을 확인해주세요", true);
+    } finally { pushing = false; if (again) { again = false; push(); } }
+  }
   let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2000); }
   function openSheet(html) { const s = $("#sheet"); s.innerHTML = `<button class="x" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` + html; $("#sheetBg").classList.add("on"); s.classList.add("on"); $(".x", s).onclick = closeSheet; return s; }
   function closeSheet() { $("#sheetBg").classList.remove("on"); $("#sheet").classList.remove("on"); }
@@ -34,11 +69,19 @@
 
   /* ---------- 잠금 ---------- */
   function lock() {
-    if (sessionStorage.getItem("pm_admin_ok") === "1") return main();
+    if (DB.on ? pinHash() : sessionStorage.getItem("pm_admin_ok") === "1") return main();
     app.innerHTML = `<div class="lock"><form id="lockF"><h1>사장님 페이지</h1><p class="muted">확인 번호를 입력해주세요</p>
       <div class="field"><input name="pin" type="password" inputmode="numeric" autofocus placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:.3em"></div>
       <button class="btn btn-ink btn-block">들어가기</button><a href="index.html" class="muted" style="font-size:14px">손님 화면으로</a></form></div>`;
-    $("#lockF").onsubmit = async (e) => { e.preventDefault(); const pin = e.target.pin.value; if ((await sha(pin)) === window.PM_DATA.store.adminPinHash) { sessionStorage.setItem("pm_admin_ok", "1"); main(); } else toast("번호가 맞지 않아요"); };
+    $("#lockF").onsubmit = async (e) => {
+      e.preventDefault(); const h = await sha(e.target.pin.value);
+      if (DB.on) {
+        try { if (await DB.rpc("admin_check", { pin_hash: h })) { sessionStorage.setItem("pm_admin_h", h); main(); } else toast("번호가 맞지 않아요"); }
+        catch (er) { toast(/too_many/.test(er.message) ? "여러 번 틀렸어요. 15분 뒤에 다시 해주세요" : "연결이 안 돼요. 인터넷을 확인해주세요"); }
+        return;
+      }
+      if (h === window.PM_DATA.store.adminPinHash) { sessionStorage.setItem("pm_admin_ok", "1"); main(); } else toast("번호가 맞지 않아요");
+    };
   }
 
   /* ---------- 메인 ---------- */
@@ -46,14 +89,14 @@
   function main() {
     app.innerHTML = `<div class="admin">
       <div class="a-top"><h1>절미와딱지 · 사장님</h1><span class="sp"></span>
-        <a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>
+        ${DB.on ? '<span class="sync" id="sync">고치면 바로 손님 화면에 반영돼요</span>' : '<a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>'}
         <a class="btn btn-line btn-sm" href="index.html" target="_blank">손님 화면</a></div>
-      <div class="tabs">${[["today", "오늘"], ["products", "상품"], ["notices", "매장 이야기"], ["store", "매장 정보"], ["publish", "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
+      <div class="tabs">${[["today", "오늘"], ["inbox", "손님"], ["products", "상품"], ["notices", "매장 이야기"], ["store", "매장 정보"], ["publish", DB.on ? "백업" : "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
       <div id="panel"></div></div>
-      <div class="dirty ${dirty ? "on" : ""}" id="dirtyBar">수정한 내용이 아직 손님 화면에 반영 전이에요<button class="btn btn-gold btn-sm" id="goPub">반영하기</button></div>`;
+      <div class="dirty ${dirty && !DB.on ? "on" : ""}" id="dirtyBar">수정한 내용이 아직 손님 화면에 반영 전이에요<button class="btn btn-gold btn-sm" id="goPub">반영하기</button></div>`;
     $$(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; main(); }));
     $("#goPub").onclick = () => { tab = "publish"; main(); };
-    ({ today, products, notices, storeTab, publish, qr })[tab === "store" ? "storeTab" : tab]();
+    ({ today, inbox, products, notices, storeTab, publish, qr })[tab === "store" ? "storeTab" : tab]();
   }
 
   /* 오늘 */
@@ -67,6 +110,25 @@
         </tbody></table></div>
       <div class="box"><h2>손님 문의는 어디로 오나요?</h2><p style="font-size:15px">상담 결과 보내기, 픽업 요청, 정기배송 문의는 모두 <b>${esc(D.store.phone)}</b> 문자로 와요. 문자에 손님이 고른 상품과 아이 정보가 정리돼서 들어오니 그대로 답장하시면 돼요.</p></div>`;
     $$("[data-id]", $("#panel")).forEach((b) => (b.onclick = () => { const p = D.products.find((x) => x.id === b.dataset.id); p.stock = { in: "low", low: "out", out: "in" }[p.stock]; save(); today(); }));
+  }
+
+  /* 손님 (우리 아이 등록 · 문의 기록) */
+  const KIND = { consult: "상담", pickup: "픽업", subscribe: "정기배송", pet: "우리 아이", general: "문의" };
+  const when = (t) => { const d = new Date(t); return d.toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) + " " + d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }); };
+  async function inbox() {
+    const P = $("#panel");
+    if (!DB.on) { P.innerHTML = `<div class="banner">데이터베이스가 연결되면 손님이 등록한 우리 아이와 문의가 여기에 모여요.</div>`; return; }
+    P.innerHTML = `<p class="muted">불러오는 중…</p>`;
+    let r; try { r = await DB.rpc("admin_inbox", { pin_hash: pinHash() }); } catch { P.innerHTML = `<div class="banner">불러오지 못했어요. 인터넷 연결을 확인해주세요.</div>`; return; }
+    if (!r) { sessionStorage.removeItem("pm_admin_h"); return lock(); }
+    const pets = r.pets || [], reqs = r.requests || [];
+    const pl = (p) => [p.name, p.pet === "cat" ? "고양이" : "강아지", p.breed, p.age !== "" && p.age != null ? p.age + "살" : "", p.weight ? p.weight + "kg" : ""].filter(Boolean).map(esc).join(" · ");
+    P.innerHTML = `<div class="grid2" style="align-items:start">
+      <div class="box"><h2>손님 문의 <small class="muted">${reqs.length}</small></h2><p class="muted" style="font-size:13.5px;margin:-6px 0 12px">손님이 사이트에서 '사장님께 보내기'를 누른 기록이에요. 문자는 휴대폰으로 따로 와요.</p>
+        ${reqs.length ? `<div class="inbox">${reqs.map((q) => `<article><header><span class="tag">${KIND[q.kind] || "문의"}</span><time>${when(q.at)}</time><button class="link" data-del="${q.id}">지우기</button></header><pre>${esc((q.body && q.body.text) || JSON.stringify(q.body))}</pre></article>`).join("")}</div>` : `<p class="muted">아직 없어요.</p>`}</div>
+      <div class="box"><h2>우리 아이 등록 <small class="muted">${pets.length}</small></h2><p class="muted" style="font-size:13.5px;margin:-6px 0 12px">손님이 등록한 반려동물이에요. 이름·전화번호는 받지 않아요.</p>
+        ${pets.length ? `<div class="inbox">${pets.map((x) => `<article><header><span class="tag">${x.info.pet === "cat" ? "고양이" : "강아지"}</span><time>${when(x.at)}</time></header><p><b>${pl(x.info)}</b>${x.info.allergy ? `<br><span class="muted">못 먹는 것: ${esc(x.info.allergy)}</span>` : ""}${x.info.birthday ? `<br><span class="muted">생일: ${esc(x.info.birthday)}</span>` : ""}</p></article>`).join("")}</div>` : `<p class="muted">아직 없어요.</p>`}</div></div>`;
+    $$("[data-del]", P).forEach((b) => (b.onclick = async () => { if (!confirm("이 기록을 지울까요?")) return; await DB.rpc("admin_delete_request", { pin_hash: pinHash(), req_id: +b.dataset.del }).catch(() => {}); inbox(); }));
   }
 
   /* 상품 */
@@ -174,8 +236,16 @@
     $("#sF").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
       if (f.adminPin && f.adminPin.length < 6) { toast("사장님 페이지 번호는 6자리 이상으로 해주세요"); return; }
-      if (f.stampPin) S.stampPinHash = await sha(f.stampPin);
-      if (f.adminPin) S.adminPinHash = await sha(f.adminPin);
+      if (DB.on && (f.stampPin || f.adminPin)) {
+        try {
+          if (f.stampPin && !(await DB.rpc("admin_set_pin", { pin_hash: pinHash(), which: "stamp", new_hash: await sha(f.stampPin) }))) throw new Error("wrong_pin");
+          if (f.adminPin) { const nh = await sha(f.adminPin); if (!(await DB.rpc("admin_set_pin", { pin_hash: pinHash(), which: "admin", new_hash: nh }))) throw new Error("wrong_pin"); sessionStorage.setItem("pm_admin_h", nh); }
+          toast("번호를 바꿨어요");
+        } catch { toast("번호를 바꾸지 못했어요. 다시 해주세요"); return; }
+      } else {
+        if (f.stampPin) S.stampPinHash = await sha(f.stampPin);
+        if (f.adminPin) S.adminPinHash = await sha(f.adminPin);
+      }
       Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, staffed: f.staffed, closed: f.closed, parking: f.parking, delivery: f.delivery,
         stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward,
         subscriptionPerks: f.perks.split("\n").map((x) => x.trim()).filter(Boolean),
@@ -186,12 +256,16 @@
 
   /* 반영 */
   function publish() {
-    $("#panel").innerHTML = `
+    $("#panel").innerHTML = (DB.on ? `
+      <div class="banner">이제 고치는 즉시 손님 화면에 반영돼요. 여기서는 만일을 위해 백업만 받아두시면 돼요.</div>
+      <div class="box"><h2>백업</h2><p class="muted" style="font-size:14px;margin-bottom:12px">한 달에 한 번쯤 받아두면 안심이에요. 불러오면 그 내용으로 바로 바뀌어요.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-line btn-sm" id="bk">백업 파일 받기</button><label class="btn btn-line btn-sm">백업 불러오기<input type="file" id="imp" accept=".json,.js" hidden></label></div></div>
+      <span hidden><button id="dl"></button><button id="rs"></button></span>` : `
       <div class="banner">여기서 고친 내용은 지금 이 기기에만 저장돼 있어요. 손님 화면에 보이게 하려면 아래 1번 파일을 사이트의 <b>js/data.js</b>와 바꿔주세요. (Vercel에 연결해두면 파일만 올리면 1분 안에 바뀌어요)</div>
       <div class="box"><h2>1. 사이트용 data.js 내려받기</h2><p class="muted" style="font-size:14px;margin-bottom:12px">받은 파일을 js 폴더에 덮어쓰면 끝이에요.</p><button class="btn btn-ink btn-sm" id="dl">data.js 내려받기</button></div>
       <div class="box"><h2>2. 백업</h2><p class="muted" style="font-size:14px;margin-bottom:12px">다른 휴대폰·컴퓨터에서 이어서 고칠 때 백업 파일을 불러오면 돼요.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-line btn-sm" id="bk">백업 파일 받기</button><label class="btn btn-line btn-sm">백업 불러오기<input type="file" id="imp" accept=".json,.js" hidden></label></div></div>
-      <div class="box"><h2>3. 처음 상태로</h2><p class="muted" style="font-size:14px;margin-bottom:12px">이 기기에서 고친 걸 지우고 지금 사이트에 올라가 있는 내용으로 되돌려요.</p><button class="btn btn-soft btn-sm" id="rs">되돌리기</button></div>`;
+      <div class="box"><h2>3. 처음 상태로</h2><p class="muted" style="font-size:14px;margin-bottom:12px">이 기기에서 고친 걸 지우고 지금 사이트에 올라가 있는 내용으로 되돌려요.</p><button class="btn btn-soft btn-sm" id="rs">되돌리기</button></div>`);
     const download = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
     $("#dl").onclick = () => { download("data.js", "/* 절미와 딱지 · 충주 펫마트 매장 데이터 (사장님 페이지에서 " + new Date().toLocaleString("ko-KR") + " 저장) */\nwindow.PM_DATA = " + JSON.stringify(D, null, 2) + ";\n", "text/javascript"); toast("내려받았어요. js 폴더에 덮어써주세요"); };
     $("#bk").onclick = () => download(`펫마트-백업-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(D, null, 2), "application/json");

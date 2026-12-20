@@ -40,7 +40,9 @@
 
   /* ---------- 문자 · 전화 ---------- */
   const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
-  const openSms = (body) => { location.href = smsHref(body); };
+  const DB = window.PM_DB || { savePet() {}, deletePet() {}, log() {}, on: false };
+  // 문자 앱을 열면서 사장님 페이지 '손님 문의'에도 기록
+  const openSms = (body, kind) => { DB.log(kind || "general", { text: body }); location.href = smsHref(body); };
   $$("[data-tel]").forEach((a) => (a.href = "tel:" + phoneDigits));
   $$('[data-sms="general"]').forEach((a) => (a.href = smsHref(`[${S.name}] 안녕하세요, 문의드려요.\n\n`)));
 
@@ -127,12 +129,12 @@
       const f = Object.fromEntries(new FormData(e.target));
       const np = derive(Object.assign({}, p, f, { id: p.id || "p" + Date.now() }));
       pets = p.id ? pets.map((x) => (x.id === p.id ? np : x)) : [...pets, np];
-      activeId = np.id; store.set("pets", pets); store.set("activePet", activeId);
+      activeId = np.id; store.set("pets", pets); store.set("activePet", activeId); DB.savePet(np);
       renderPets(); fillFeedFromPet(); setPetType(np.pet); closeSheet(); toast(`${np.name} 등록했어요`);
-      if (sendIt) openSms(`[${S.branch || S.name}] 우리 아이 등록해요\n${petLine(np)}${np.birthday ? "\n생일: " + np.birthday : ""}`);
+      if (sendIt) openSms(`[${S.branch || S.name}] 우리 아이 등록해요\n${petLine(np)}${np.birthday ? "\n생일: " + np.birthday : ""}`, "pet");
     };
     const del = $("#petDel", s);
-    if (del) del.onclick = () => { pets = pets.filter((x) => x.id !== p.id); activeId = pets[0] && pets[0].id; store.set("pets", pets); store.set("activePet", activeId); renderPets(); closeSheet(); };
+    if (del) del.onclick = () => { DB.deletePet(p.id); pets = pets.filter((x) => x.id !== p.id); activeId = pets[0] && pets[0].id; store.set("pets", pets); store.set("activePet", activeId); renderPets(); closeSheet(); };
   }
   $("#petPill").onclick = () => (activePet() ? document.getElementById("pets").scrollIntoView() : petForm());
 
@@ -221,7 +223,7 @@
     $("#pickF", s).onsubmit = (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); store.set("myName", f.name);
       const d = new Date(f.day); const dd = `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`;
-      openSms(`[${S.name} 픽업 요청]\n${f.name}님 · ${dd} ${f.time} · ${f.how}\n\n${ids.map((id) => `- ${byId(id).name} ${byId(id).unit} × ${cart[id]}`).join("\n")}\n\n예상 ${won(total)}${activePet() ? "\n우리 아이: " + petLine(activePet()) : ""}`);
+      openSms(`[${S.name} 픽업 요청]\n${f.name}님 · ${dd} ${f.time} · ${f.how}\n\n${ids.map((id) => `- ${byId(id).name} ${byId(id).unit} × ${cart[id]}`).join("\n")}\n\n예상 ${won(total)}${activePet() ? "\n우리 아이: " + petLine(activePet()) : ""}`, "pickup");
     };
   }
   $("#cartBtn").onclick = cartSheet; $("#dockCart").onclick = cartSheet;
@@ -288,8 +290,8 @@
         ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
       </div>`;
     wireCards(ans);
-    $("#sendRec").onclick = () => openSms(recBody(r, false));
-    const sb = $("#subRec"); if (sb) sb.onclick = () => openSms(recBody(r, true));
+    $("#sendRec").onclick = () => openSms(recBody(r, false), "consult");
+    const sb = $("#subRec"); if (sb) sb.onclick = () => openSms(recBody(r, true), "subscribe");
   }
   function recBody(r, sub) {
     const pet = activePet();
@@ -413,7 +415,9 @@
       <button class="btn btn-ink btn-block" type="submit">${full ? "선물 받고 새로 시작" : "찍기"}</button></form>`);
     $("#stF", s).onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-      if ((await sha(f.pin)) !== S.stampPinHash) { toast("번호가 맞지 않아요"); return; }
+      const h = await sha(f.pin); let ok = false;
+      try { ok = DB.on ? await DB.stampCheck(h) : h === S.stampPinHash; } catch (er) { toast(/too_many/.test(er.message) ? "여러 번 틀렸어요. 15분 뒤에 다시 해주세요" : "연결이 안 돼요. 잠시 후 다시 해주세요"); return; }
+      if (!ok) { toast("번호가 맞지 않아요"); return; }
       stamps = full ? 0 : Math.min(goal, stamps + (+f.n || 1)); store.set("stamps", stamps); renderStamps(); closeSheet();
       toast(full ? "선물 챙겨드릴게요. 감사합니다" : stamps >= goal ? "다 모았어요! 다음엔 선물 받으세요" : `스탬프 ${stamps}개째예요`);
     };
@@ -436,7 +440,7 @@
     if ($("#sItems").value.trim()) body.push((items.length ? "" : "\n") + "상품: " + $("#sItems").value.trim());
     if (activePet()) body.push("", "우리 아이: " + petLine(activePet()));
     if ($("#sMemo").value.trim()) body.push("", $("#sMemo").value.trim());
-    openSms(body.join("\n"));
+    openSms(body.join("\n"), "subscribe");
   };
 
   /* ---------- 소식 · 매장 ---------- */
@@ -447,7 +451,7 @@
     const ns = (DATA.notices || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     $("#stories-sec").hidden = !ns.length;
     $("#stories").innerHTML = ns.map((n) => `<article class="story"><div class="sp" ${n.image ? `style="background-image:url('${esc(n.image)}')"` : ""}>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</div><div class="sb"><h3>${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body)}</p>` : ""}<time>${esc((n.date || "").replace(/-/g, ". "))}</time></div></article>`).join("");
-    $("#ssHours").textContent = S.hours.map((h) => h.day + " " + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
+    $("#ssHours").textContent = S.hours.map((h) => (h.day === "매일" ? "" : h.day + " ") + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
     $("#infoList").innerHTML = `
       <dt>매장</dt><dd><b>${esc(S.branch || S.name)}</b></dd>
       <dt>위치</dt><dd>${esc(S.address)}</dd>
@@ -473,9 +477,8 @@
       const cur = now.getHours() * 60 + now.getMinutes();
       const staff = sm ? cur >= +sm[1] * 60 + +sm[2] && cur < +sm[3] * 60 + +sm[4] : null;
       const sub = staff === null ? "" : staff ? " · 지금 직원 있어요" : " · 지금은 무인 셀프";
-      if (el) el.innerHTML = `<b style="color:var(--ok)">24시간 영업 중</b>${sub}`;
-      if (d) { d.textContent = "24시간 영업 중" + sub; d.style.color = "var(--ok)"; }
-      if ($("#mLive")) $("#mLive").textContent = staff === false ? "24시간 · 지금 무인 셀프" : "24시간 영업 중";
+      if (el) el.innerHTML = `<b>24시간 영업</b>${sub}`;
+      if (d) d.textContent = staff === null ? "" : staff ? "지금 직원 있어요" : "지금은 무인 셀프";
       return;
     }
     if (!m || !el) return;
