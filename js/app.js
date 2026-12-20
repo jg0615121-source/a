@@ -52,7 +52,7 @@
 
   /* ---------- 바인딩 ---------- */
   function mascots() {
-    [["jeolmi", ".pal.dog .ph"], ["ddakji", ".pal.cat .ph"]].forEach(([k, sel]) => {
+    [["jeolmi", ".mcard.dog .mphoto"], ["ddakji", ".mcard.cat .mphoto"], ["jeolmi", ".logo-mark"]].forEach(([k, sel]) => {
       const src = S[k + "Photo"], ph = $(sel); if (!src || !ph) return;
       const old = $("img", ph); if (old) old.remove();
       const im = new Image(); im.src = src; im.alt = k === "jeolmi" ? "인절미" : "코딱지"; ph.prepend(im);
@@ -305,12 +305,12 @@
   const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
   function setPetType(v) {
     filt.pet = v; store.set("petType", v); document.body.dataset.mode = v;
-    const t = $("#stageTitle"); if (t) { t.innerHTML = v === "cat" ? "딱지네 펫마트에<br>오신 걸 환영해요" : "절미랑 딱지네<br>펫마트예요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
+    const t = $("#stageTitle"); if (t) { t.innerHTML = v === "cat" ? "고양이 손님도<br>편하게 물어보세요" : "인절미가 출근하는<br>24시간 펫마트"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
     $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     renderCats(); renderGrid(); renderFeatured();
   }
   $$("#petSwitch button").forEach((b) => (b.onclick = () => setPetType(b.dataset.v)));
-  $$(".pal").forEach((f) => (f.onclick = () => setPetType(f.dataset.pet)));
+  if (S.instagram && $("#mIg")) $("#mIg").href = "https://www.instagram.com/" + encodeURIComponent(S.instagram) + "/";
   function setCat(c) { filt.cat = c; renderCats(); renderGrid(); }
   function renderCats() {
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
@@ -475,6 +475,7 @@
       const sub = staff === null ? "" : staff ? " · 지금 직원 있어요" : " · 지금은 무인 셀프";
       if (el) el.innerHTML = `<b style="color:var(--ok)">24시간 영업 중</b>${sub}`;
       if (d) { d.textContent = "24시간 영업 중" + sub; d.style.color = "var(--ok)"; }
+      if ($("#mLive")) $("#mLive").textContent = staff === false ? "24시간 · 지금 무인 셀프" : "24시간 영업 중";
       return;
     }
     if (!m || !el) return;

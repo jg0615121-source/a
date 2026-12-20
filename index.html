@@ -18,7 +18,7 @@
 <header class="top" id="top">
   <div class="wrap bar">
     <a href="#" class="logo" aria-label="처음으로">
-      <span class="logo-mark">절</span>
+      <span class="logo-mark"><img src="images/jeolmi.jpg" alt="" onerror="this.remove()"></span>
       <span class="logo-text"><b>절미와딱지</b><small data-bind="store.branch">펫마트 충주용산점</small></span>
     </a>
     <div class="top-actions">
@@ -48,7 +48,7 @@
     <div class="wrap stage-grid">
       <div class="stage-copy">
         <p class="hello" id="hello">충주여고 사거리 · 펫마트 충주용산점</p>
-        <h1 id="stageTitle">절미랑 딱지네<br>펫마트예요</h1>
+        <h1 id="stageTitle">인절미가 출근하는<br>24시간 펫마트</h1>
         <p class="lede" id="stageLede">우리 아이 고민, 사장님한테 편하게 물어보세요. 매장에 있는 것 중에서 딱 맞는 걸 골라드려요.</p>
         <p class="greet" id="greet"></p>
         <form class="ask" id="askForm" autocomplete="off">
@@ -60,14 +60,20 @@
         </form>
         <div class="history" id="history"></div>
       </div>
-      <div class="duo">
-        <figure class="pal dog" data-pet="dog">
-          <div class="ph"><img src="images/jeolmi.jpg" alt="인절미" onerror="this.remove()"><span class="ph-name">인절미<small>골든리트리버</small></span></div>
-          <figcaption><b>인절미</b> 골든리트리버</figcaption>
+      <div class="mascot">
+        <figure class="mcard dog" data-pet="dog">
+          <div class="mphoto"><img src="images/jeolmi.jpg" alt="매장 마스코트 인절미" onerror="this.remove()"></div>
+          <span class="mlive" id="mLive"></span>
+          <figcaption class="mcap">
+            <span class="mtag">매장 마스코트</span>
+            <b>인절미</b>
+            <span class="msub">골든리트리버 · 매장에 같이 있어요</span>
+            <a class="mig" id="mIg" href="https://www.instagram.com/petmart_chungju/" target="_blank" rel="noopener">인스타에서 더 보기</a>
+          </figcaption>
         </figure>
-        <figure class="pal cat" data-pet="cat">
-          <div class="ph"><img src="images/ddakji.jpg" alt="코딱지" onerror="this.remove()"><span class="ph-name">코딱지<small>고양이</small></span></div>
-          <figcaption><b>코딱지</b> 고양이</figcaption>
+        <figure class="mcard cat" data-pet="cat">
+          <div class="mphoto"><img src="images/ddakji.jpg" alt="코딱지" onerror="this.remove()"></div>
+          <figcaption class="mcap"><span class="mtag">매장 식구</span><b>코딱지</b><span class="msub">고양이</span></figcaption>
         </figure>
       </div>
     </div>
