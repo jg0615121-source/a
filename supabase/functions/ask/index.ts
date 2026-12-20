@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
-  if (body?.mode === "scan") return scan(body, key);
+  if (body?.mode === "scan") return scan(body, key, req.headers.get("apikey") || "");
   const query = String(body?.query || "").slice(0, 500).trim();
   if (!query) return out({ error: "query required" }, 400);
   const catalog = Array.isArray(body?.catalog) ? body.catalog.slice(0, 300) : [];
@@ -86,11 +86,13 @@ const SCAN = `너는 반려동물 용품점 상품 등록을 돕는다. 사진�
 - cat은 사료, 간식, 영양제, 모래, 위생, 장난감, 용품 중 하나. pet은 "dog", "cat" 중 해당하는 것 배열.
 JSON으로만 답한다: {"items":[{"name":"","unit":"","cat":"","pet":["dog"],"price":null,"count":1}]}`;
 
-async function scan(body: any, key: string) {
+async function scan(body: any, key: string, req_key: string) {
   const url = Deno.env.get("SUPABASE_URL"), srk = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const pin = String(body?.pin_hash || "");
   if (!url || !srk || !pin) return out({ error: "auth" }, 401);
-  const ok = await fetch(url + "/rest/v1/rpc/admin_check", { method: "POST", headers: { apikey: srk, Authorization: "Bearer " + srk, "Content-Type": "application/json" }, body: JSON.stringify({ pin_hash: pin }) }).then((r) => r.json()).catch(() => false);
+  // admin_check 는 공개(anon) 역할에 열려 있으므로 손님 키로 확인
+  const ak = Deno.env.get("SUPABASE_ANON_KEY") || req_key || srk;
+  const ok = await fetch(url + "/rest/v1/rpc/admin_check", { method: "POST", headers: { apikey: ak, Authorization: "Bearer " + ak, "Content-Type": "application/json" }, body: JSON.stringify({ pin_hash: pin }) }).then((r) => r.json()).catch(() => false);
   if (ok !== true) return out({ error: "auth" }, 401);
   const m = String(body?.image || "").match(/^data:(image\/[a-z]+);base64,(.+)$/);
   if (!m || m[2].length > 4_000_000) return out({ error: "image" }, 400);
