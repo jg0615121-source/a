@@ -297,11 +297,13 @@
   const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
   const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
   function setPetType(v) {
-    filt.pet = v; store.set("petType", v);
+    filt.pet = v; store.set("petType", v); document.body.dataset.mode = v;
+    const t = $("#stageTitle"); if (t) { t.innerHTML = v === "cat" ? "딱지네 펫마트에<br>오신 걸 환영해요" : "절미랑 딱지네<br>펫마트예요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
     $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     renderCats(); renderGrid(); renderFeatured();
   }
   $$("#petSwitch button").forEach((b) => (b.onclick = () => setPetType(b.dataset.v)));
+  $$(".pal").forEach((f) => (f.onclick = () => setPetType(f.dataset.pet)));
   function setCat(c) { filt.cat = c; renderCats(); renderGrid(); }
   function renderCats() {
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
@@ -434,7 +436,11 @@
   function renderStatic() {
     $("#perks").innerHTML = (S.subscriptionPerks || []).map((x) => `<li>${esc(x)}</li>`).join("");
     $("#newsList").innerHTML = (DATA.notices || []).map((n) => `<article><span class="tag">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><time>${esc((n.date || "").replace(/-/g, ". "))}</time></article>`).join("");
-    $("#news").hidden = !(DATA.notices || []).length;
+    $("#news").hidden = true;
+    const ns = (DATA.notices || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    $("#stories-sec").hidden = !ns.length;
+    $("#stories").innerHTML = ns.map((n) => `<article class="story"><div class="sp" ${n.image ? `style="background-image:url('${esc(n.image)}')"` : ""}>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</div><div class="sb"><h3>${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body)}</p>` : ""}<time>${esc((n.date || "").replace(/-/g, ". "))}</time></div></article>`).join("");
+    $("#ssHours").textContent = S.hours.map((h) => h.day + " " + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
     $("#infoList").innerHTML = `
       <dt>매장</dt><dd><b>${esc(S.branch || S.name)}</b></dd>
       <dt>위치</dt><dd>${esc(S.address)}</dd>
@@ -443,7 +449,7 @@
       ${S.parking ? `<dt>주차</dt><dd>${esc(S.parking)}</dd>` : ""}
       ${S.delivery ? `<dt>배송</dt><dd>${esc(S.delivery)}</dd>` : ""}
       <dt>전화</dt><dd><b>${esc(S.phone)}</b></dd>`;
-    $("#scRows").innerHTML = `<div><dt>영업</dt><dd>${S.hours.map((h) => esc(h.day + " " + h.time)).join(" · ")}${S.closed ? " · " + esc(S.closed) : ""}</dd></div><div><dt>위치</dt><dd>${esc(S.address)}</dd></div><div><dt>전화</dt><dd>${esc(S.phone)}</dd></div>`;
+    if ($("#scRows")) $("#scRows").innerHTML = `<div><dt>영업</dt><dd>${S.hours.map((h) => esc(h.day + " " + h.time)).join(" · ")}${S.closed ? " · " + esc(S.closed) : ""}</dd></div><div><dt>위치</dt><dd>${esc(S.address)}</dd></div><div><dt>전화</dt><dd>${esc(S.phone)}</dd></div>`;
     $("#naverMap2").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#kakaoMap").href = "https://map.kakao.com/?q=" + encodeURIComponent(S.mapQuery || S.name);

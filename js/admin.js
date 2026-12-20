@@ -21,12 +21,12 @@
   function closeSheet() { $("#sheetBg").classList.remove("on"); $("#sheet").classList.remove("on"); }
   $("#sheetBg").onclick = closeSheet;
 
-  function shrink(file) {
+  function shrink(file, W = 600, H = 600) {
     return new Promise((res, rej) => {
       const img = new Image(); img.onload = () => {
-        const n = 600, c = document.createElement("canvas"); c.width = c.height = n;
-        const k = Math.min(img.width, img.height), sx = (img.width - k) / 2, sy = (img.height - k) / 2;
-        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, n, n); g.drawImage(img, sx, sy, k, k, 0, 0, n, n);
+        const c = document.createElement("canvas"); c.width = W; c.height = H;
+        const r = Math.max(W / img.width, H / img.height), w = W / r, h = H / r, sx = (img.width - w) / 2, sy = (img.height - h) / 2;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, sx, sy, w, h, 0, 0, W, H);
         res(c.toDataURL("image/jpeg", 0.78)); URL.revokeObjectURL(img.src);
       }; img.onerror = rej; img.src = URL.createObjectURL(file);
     });
@@ -48,7 +48,7 @@
       <div class="a-top"><h1>절미와딱지 · 사장님</h1><span class="sp"></span>
         <a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>
         <a class="btn btn-line btn-sm" href="index.html" target="_blank">손님 화면</a></div>
-      <div class="tabs">${[["today", "오늘"], ["products", "상품"], ["notices", "소식"], ["store", "매장 정보"], ["publish", "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
+      <div class="tabs">${[["today", "오늘"], ["products", "상품"], ["notices", "매장 이야기"], ["store", "매장 정보"], ["publish", "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
       <div id="panel"></div></div>
       <div class="dirty ${dirty ? "on" : ""}" id="dirtyBar">수정한 내용이 아직 손님 화면에 반영 전이에요<button class="btn btn-gold btn-sm" id="goPub">반영하기</button></div>`;
     $$(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; main(); }));
@@ -130,8 +130,8 @@
 
   /* 소식 */
   function notices() {
-    $("#panel").innerHTML = `<div style="margin-bottom:14px"><button class="btn btn-ink btn-sm" id="newN">+ 소식 쓰기</button></div>
-      ${(D.notices || []).map((n) => `<div class="box" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><span class="st">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div><button class="btn btn-soft btn-sm" data-n="${n.id}">수정</button></div>`).join("") || '<div class="empty">아직 소식이 없어요. 할인, 입고 소식을 올려보세요.</div>'}`;
+    $("#panel").innerHTML = `<div style="margin-bottom:14px"><button class="btn btn-ink btn-sm" id="newN">+ 이야기 올리기</button></div>
+      ${(D.notices || []).map((n) => `<div class="box" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><span class="st">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div><button class="btn btn-soft btn-sm" data-n="${n.id}">수정</button></div>`).join("") || '<div class="empty">아직 올린 이야기가 없어요. 절미·딱지 사진, 새로 들어온 상품, 할인 소식을 올려보세요. 손님 화면 맨 위에 떠요.</div>'}`;
     $("#newN").onclick = () => editN();
     $$("[data-n]").forEach((b) => (b.onclick = () => editN(D.notices.find((n) => n.id === b.dataset.n))));
   }
@@ -141,7 +141,9 @@
       <div class="grid2"><div class="field"><label>꼬리표</label><input name="tag" value="${esc(n.tag)}" placeholder="이번 주 / 입고 / 할인"></div><div class="field"><label>날짜</label><input name="date" type="date" value="${esc(n.date)}"></div></div>
       <div class="field"><label>제목</label><input name="title" required value="${esc(n.title)}"></div>
       <div class="field"><label>내용</label><textarea name="body">${esc(n.body)}</textarea></div>
+      <div class="field"><label>사진 (절미·딱지, 새로 들어온 상품 등)</label><div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="nThumb" style="${n.image ? `background-image:url('${esc(n.image)}')` : ""}"></div><label class="btn btn-line btn-sm">사진 고르기 · 찍기<input type="file" id="nImg" accept="image/*" hidden></label></div><input type="hidden" name="image" value="${esc(n.image || "")}"></div>
       <button class="btn btn-ink btn-block">저장</button>${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delN">삭제</button>'}</form>`);
+    $("#nImg", s).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const url = await shrink(f, 720, 900); $('input[name="image"]', s).value = url; $("#nThumb", s).style.backgroundImage = `url('${url}')`; };
     $("#nF", s).onsubmit = (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const nn = Object.assign({}, n, f); D.notices = isNew ? [nn, ...(D.notices || [])] : D.notices.map((x) => (x.id === n.id ? nn : x)); save(); closeSheet(); notices(); };
     const d = $("#delN", s); if (d) d.onclick = () => { D.notices = D.notices.filter((x) => x.id !== n.id); save(); closeSheet(); notices(); };
   }
