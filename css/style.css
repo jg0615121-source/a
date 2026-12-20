@@ -631,3 +631,18 @@ img[data-db].in{opacity:1}
 .scrow .scf{flex:1;display:grid;gap:6px;min-width:0}
 .scrow .scg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .scrow input,.scrow select{width:100%;min-width:0}
+
+.nt-pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.nt-pick button{display:grid;gap:2px;justify-items:start;text-align:left;padding:12px;border:1px solid #eee;border-radius:14px;background:#fff;cursor:pointer}
+.nt-pick button:hover{border-color:var(--brand,#ff7a00)}
+.nt-pick span{font-size:22px}.nt-pick b{font-size:14px}.nt-pick small{font-size:12px;color:#888}
+@media (max-width:640px){.nt-pick{grid-template-columns:1fr 1fr}}
+.nrow{display:flex;gap:12px;align-items:center}.nrow.off{opacity:.55}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.pchip{display:inline-flex;align-items:center;gap:4px;background:#fff4e8;border-radius:999px;padding:4px 6px 4px 10px;font-size:13px}
+.pchip button{border:0;background:none;font-size:15px;cursor:pointer;color:#a55}
+/* 상품 등록 전: 인절미가 추천하는 상품 종류 */
+.kinds{display:grid;gap:8px;margin:4px 0 14px}
+.kind{display:flex;flex-direction:column;gap:3px;padding:13px 15px;border:1px solid var(--line,#eee);border-radius:14px;background:#fff}
+.kind b{font-size:15.5px}
+.kind span{font-size:14px;color:var(--muted,#666);text-wrap:pretty}

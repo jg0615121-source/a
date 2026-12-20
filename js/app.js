@@ -52,32 +52,30 @@
   /* ---------- 문자 · 전화 ---------- */
   const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
   const DB = window.PM_DB || { savePet() {}, deletePet() {}, log() { return Promise.resolve(); }, image: () => Promise.resolve(""), on: false };
-  // 문자 앱을 열면서 사장님 페이지 '손님 문의'에도 기록
   const isPhone = isIOS || /Android|Mobi/i.test(navigator.userAgent);
-  // 폰: 문자 앱으로. PC: 문자 앱이 없으니 사장님 관리 화면으로 바로 보내고, 답장 받을 번호를 받는다
+  // 문자 앱을 열지 않는다(사장님 폰에 문자가 쌓이지 않게). 사장님 페이지 '손님' 탭으로만 들어간다
   const openSms = (body, kind) => {
-    if (isPhone) { DB.log(kind || "general", { text: body }); location.href = smsHref(body); return; }
-    const s = openSheet(`<h3>사장님께 보내기</h3><p class="sub-t">보내시면 사장님 화면에 바로 떠요. 확인하고 연락드릴게요.</p>
+    const s = openSheet(`<h3>${kind === "pickup" ? "픽업 예약 보내기" : "매장에 물어보기"}</h3><p class="sub-t">매장 관리 화면으로 들어가요. 확인하고 남겨주신 번호로 연락드려요.</p>
       <form id="pcSend" class="stack">
         <div class="field"><label>보낼 내용</label><textarea name="text" rows="7">${esc(body)}</textarea></div>
-        <div class="field"><label>답장 받을 번호</label><input name="phone" type="tel" inputmode="tel" placeholder="010-0000-0000" required></div>
+        <div class="field"><label>연락받을 번호</label><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required value="${esc(store.get("myPhone", ""))}"></div>
         <button class="btn btn-ink btn-block">보내기</button>
         <p class="muted" style="font-size:13.5px;text-align:center">급하시면 <a href="tel:${phoneDigits}" style="text-decoration:underline">${esc(S.phone)}</a>로 전화 주세요.</p>
       </form>`);
     $("#pcSend", s).onsubmit = async (e) => {
       e.preventDefault(); const fd = new FormData(e.target); const phone = fd.get("phone").trim();
       if (phone.replace(/\D/g, "").length < 9) { toast("번호를 확인해 주세요"); return; }
-      await DB.log(kind || "general", { text: fd.get("text") + "\n\n답장 번호: " + phone, phone });
-      closeSheet(); toast("사장님께 보냈어요. 확인하고 연락드릴게요");
+      store.set("myPhone", phone);
+      try { await DB.log(kind || "general", { text: fd.get("text") + "\n\n연락처: " + phone, phone }); } catch { toast("연결이 안 돼요. 전화로 물어봐 주세요"); return; }
+      closeSheet(); toast(kind === "pickup" ? "예약 보냈어요. 확인하고 연락드릴게요" : "보냈어요. 확인하고 연락드릴게요");
     };
   };
-  // PC에서 문자 링크를 누르면 위 창으로
   document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest('a[href^="sms:"]'); if (!a || isPhone) return;
-    e.preventDefault(); const m = a.getAttribute("href").match(/body=([^&]*)/); openSms(m ? decodeURIComponent(m[1]) : `[${S.name}] 문의드려요.\n\n`, "general");
+    const a = e.target.closest && e.target.closest('a[href^="sms:"],[data-sms]'); if (!a) return;
+    e.preventDefault(); const m = (a.getAttribute("href") || "").match(/body=([^&]*)/); openSms(m ? decodeURIComponent(m[1]) : `[${S.name}] 문의드려요.\n\n`, "general");
   });
   $$("[data-tel]").forEach((a) => (a.href = "tel:" + phoneDigits));
-  $$('[data-sms="general"]').forEach((a) => (a.href = smsHref(`[${S.name}] 안녕하세요, 문의드려요.\n\n`)));
+  $$('[data-sms="general"]').forEach((a) => { a.href = "#"; a.textContent = "매장에 물어보기"; });
 
   function petLine(p) {
     if (!p) return "";
@@ -144,7 +142,7 @@
     p = p || { pet: "dog" };
     const s = openSheet(`
       <h3>${p.id ? esc(p.name) + " 정보 수정" : "우리 아이 등록"}</h3>
-      <p class="sub-t">이 휴대폰에만 저장되고, 상담할 때 자동으로 반영돼요.</p>
+      <p class="sub-t">등록해두면 인절미가 나이·몸무게·못 먹는 것에 맞춰 상품을 골라요. 이 휴대폰에만 저장돼요.</p>
       <form id="petF">
         <div class="opt"><input type="radio" name="pet" id="pDog" value="dog" ${p.pet !== "cat" ? "checked" : ""}><label for="pDog">강아지</label><input type="radio" name="pet" id="pCat" value="cat" ${p.pet === "cat" ? "checked" : ""}><label for="pCat">고양이</label></div>
         <div class="row2"><div class="field"><label>이름</label><input name="name" required maxlength="12" value="${esc(p.name || "")}"></div>
@@ -154,17 +152,15 @@
         <div class="field"><label>못 먹는 것 · 알러지</label><input name="allergy" maxlength="30" value="${esc(p.allergy || "")}"></div>
         <div class="field"><label>생일 (선택)</label><input name="birthday" type="date" value="${esc(p.birthday || "")}"></div>
         <button class="btn btn-brand btn-block" type="submit">저장하기</button>
-        <button class="btn btn-line btn-block" type="submit" data-send="1">저장하고 사장님께도 보내기</button>
         ${p.id ? '<button class="btn btn-soft btn-block" type="button" id="petDel">삭제</button>' : ""}
       </form>`);
     $("#petF", s).onsubmit = (e) => {
-      e.preventDefault(); const sendIt = e.submitter && e.submitter.dataset.send;
+      e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
       const np = derive(Object.assign({}, p, f, { id: p.id || "p" + Date.now() }));
       pets = p.id ? pets.map((x) => (x.id === p.id ? np : x)) : [...pets, np];
       activeId = np.id; store.set("pets", pets); store.set("activePet", activeId); DB.savePet(np);
       renderPets(); fillFeedFromPet(); setPetType(np.pet); closeSheet(); toast(`${np.name} 등록했어요`);
-      if (sendIt) openSms(`[${S.branch || S.name}] 우리 아이 등록해요\n${petLine(np)}${np.birthday ? "\n생일: " + np.birthday : ""}`, "pet");
     };
     const del = $("#petDel", s);
     if (del) del.onclick = () => { DB.deletePet(p.id); pets = pets.filter((x) => x.id !== p.id); activeId = pets[0] && pets[0].id; store.set("pets", pets); store.set("activePet", activeId); renderPets(); closeSheet(); };
@@ -236,7 +232,7 @@
   function cartSheet() {
     const ids = Object.keys(cart).filter(byId);
     if (!ids.length) {
-      openSheet(`<h3>픽업 목록이 비어 있어요</h3><p class="sub-t">상품에서 ‘픽업 담기’를 누르면 여기에 모여요. 한 번에 사장님께 보내면 미리 챙겨두세요.</p><div class="stack"><a class="btn btn-ink btn-block" href="#shop" id="goShop">상품 보러 가기</a></div>`);
+      openSheet(`<h3>픽업 목록이 비어 있어요</h3><p class="sub-t">상품에서 ‘픽업 담기’를 누르면 여기에 모여요. 한 번에 보내시면 미리 챙겨둘게요.</p><div class="stack"><a class="btn btn-ink btn-block" href="#shop" id="goShop">상품 보러 가기</a></div>`);
       $("#goShop").onclick = closeSheet; return;
     }
     const total = ids.reduce((a, id) => a + byId(id).price * cart[id], 0);
@@ -250,7 +246,7 @@
         <div class="field"><label>시간쯤</label><select name="time"><option>오전</option><option>12–3시</option><option selected>3–6시</option><option>6시 이후</option></select></div></div>
         <div class="row2"><div class="field"><label>성함</label><input name="name" required placeholder="홍길동" value="${esc(store.get("myName", ""))}"></div>
         <div class="field"><label>받는 방법</label><select name="how"><option>매장 픽업</option><option>배달 문의</option></select></div></div>
-        <button class="btn btn-ink btn-block" type="submit">사장님께 문자로 보내기</button>
+        <button class="btn btn-ink btn-block" type="submit">픽업 예약 보내기</button>
       </form>`);
     $$(".cart-item", s).forEach((row) => $$("[data-d]", row).forEach((b) => (b.onclick = () => {
       const id = row.dataset.id; cart[id] = (cart[id] || 0) + (+b.dataset.d); if (cart[id] <= 0) delete cart[id]; syncCart(); cartSheet();
@@ -296,7 +292,8 @@
       // 상품 목록이 아직 비어 있을 때 '재고가 없다'는 식의 말은 사실이 아니므로 뺀다
       let lead = String(j.lead);
       if (!catalog.length) lead = (lead.match(/[^.!?]+[.!?]?/g) || [lead]).filter((x) => !/재고|매장에\s*(적합|맞는|있는|없)|상품이 없/.test(x)).join("").trim() || lead;
-      return { lead, tip: j.tip || "", items, look: arr(j.look), home: arr(j.home), vet: j.vet || "", parsed: PMEngine.parse(q, pet), source: "ai" };
+      const kinds = items.length ? [] : (Array.isArray(j.kinds) ? j.kinds : []).filter((k) => k && k.name).slice(0, 3);
+      return { lead, tip: j.tip || "", items, kinds, look: arr(j.look), home: arr(j.home), vet: j.vet || "", parsed: PMEngine.parse(q, pet), source: "ai" };
     } catch { return null; } finally { clearTimeout(t); }
   }
 
@@ -323,17 +320,19 @@
         ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
       </div></div>
       ${r.items.length ? `<div class="picks-h">매장에서 바로 살 수 있어요</div><div class="picks">${r.items.map((x) => cardHTML(x.product, x.reason)).join("")}</div>` : ""}
+      ${!r.items.length && r.kinds && r.kinds.length ? `<div class="picks-h">인절미가 추천하는 상품</div><div class="kinds">${r.kinds.map((k) => `<div class="kind"><b>${esc(k.name)}</b>${k.why ? `<span>${esc(k.why)}</span>` : ""}</div>`).join("")}</div>` : ""}
       ${r.home && r.home.length ? `<div class="care">
         ${r.home && r.home.length ? `<div class="care-b"><h4>집에서 같이 해주세요</h4><ul>${r.home.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       </div>` : ""}
       <div class="answer-cta">
-        <p>${r.items.length ? "담아두시면 매장에서 바로 챙겨드려요." : "이 고민에 맞는 상품, 매장에 있는지 바로 알려드릴게요."}</p>
-        <button class="btn btn-gold" type="button" id="sendRec">${I.msg} ${r.items.length ? "사장님께 보내기" : "매장 재고 물어보기"}</button>
+        <p>${r.items.length ? "담아두시면 매장에서 바로 챙겨드려요." : "매장에 있는 제품으로 골라서 챙겨둘게요."}</p>
+        ${r.items.length ? `<button class="btn btn-gold" type="button" id="pickAll">${I.msg} 이 상품 픽업 담기</button>` : `<button class="btn btn-gold" type="button" id="sendRec">${I.msg} 매장에 챙겨달라고 하기</button>`}
         <a class="btn btn-line" href="tel:${phoneDigits}">전화로 물어보기</a>
         ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
       </div>`;
     wireCards(ans);
-    $("#sendRec").onclick = () => openSms(recBody(r, false), "consult");
+    const sr = $("#sendRec"); if (sr) sr.onclick = () => openSms(recBody(r, false), "consult");
+    const pa = $("#pickAll"); if (pa) pa.onclick = () => r.items.forEach((x) => { if (!cart[x.product.id]) toggleCart(x.product.id); });
     const sb = $("#subRec"); if (sb) sb.onclick = () => openSms(recBody(r, true), "subscribe");
   }
   function recBody(r, sub) {
@@ -341,7 +340,8 @@
     const lines = [`[${S.name} ${sub ? "정기배송" : "상담"} 문의]`, `질문: ${r.q}`];
     if (pet) lines.push(`우리 아이: ${petLine(pet)}`);
     if (r.items.length) { lines.push("", "추천받은 상품"); r.items.forEach((x) => lines.push(`- ${nu(x.product)} (${won(x.product.price)})`)); }
-    lines.push("", sub ? "이 중에서 정기배송 받고 싶어요. 주기랑 가격 알려주세요." : "더 여쭤보고 싶어요.");
+    if (!r.items.length && r.kinds && r.kinds.length) { lines.push("", "추천받은 종류"); r.kinds.forEach((k) => lines.push(`- ${k.name}`)); }
+    lines.push("", sub ? "이 중에서 정기배송 받고 싶어요. 주기랑 가격 알려주세요." : r.items.length ? "더 여쭤보고 싶어요." : "매장에 있는 걸로 골라서 챙겨주세요.");
     return lines.join("\n");
   }
 
@@ -378,8 +378,8 @@
     list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (a.stock === "out") - (b.stock === "out"));
     $("#countNote").textContent = P.length ? `${list.length}개` : "";
     const want = filt.q || (filt.cat !== "all" ? filt.cat : "");
-    const msg = !P.length ? "<b>상품 목록을 준비하고 있어요</b>찾는 상품이 있으면 문자로 물어봐 주세요." : "<b>찾는 상품이 없어요</b>매장에 있는지, 구할 수 있는지 사장님께 물어봐 주세요.";
-    $("#grid").innerHTML = list.length ? list.map((p) => cardHTML(p)).join("") : `<div class="empty">${msg}<br><a class="btn btn-brand btn-sm" href="${smsHref(`[${S.branch || S.name}] ${want ? "'" + want + "' " : ""}찾고 있어요. 매장에 있을까요?\n\n`)}">사장님께 문자로 물어보기</a></div>`;
+    const msg = !P.length ? "<b>상품 목록을 준비하고 있어요</b>찾는 상품이 있으면 물어봐 주세요." : "<b>찾는 상품이 없어요</b>매장에 있는지, 구할 수 있는지 사장님께 물어봐 주세요.";
+    $("#grid").innerHTML = list.length ? list.map((p) => cardHTML(p)).join("") : `<div class="empty">${msg}<br><a class="btn btn-brand btn-sm" href="${smsHref(`[${S.branch || S.name}] ${want ? "'" + want + "' " : ""}찾고 있어요. 매장에 있을까요?\n\n`)}">매장에 물어보기</a></div>`;
     wireCards($("#grid"));
   }
 
@@ -435,7 +435,7 @@
     const end = new Date(remind); end.setDate(end.getDate() + 1);
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//jeolmi-ddakji//KO", "BEGIN:VEVENT", `UID:${Date.now()}@jeolmi-ddakji`, `DTSTAMP:${d(new Date())}T000000Z`,
       `DTSTART;VALUE=DATE:${d(remind)}`, `DTEND;VALUE=DATE:${d(end)}`, `SUMMARY:사료 3일 뒤 떨어져요 · ${S.name}`,
-      `DESCRIPTION:${S.name} ${S.phone} 으로 문자 주시면 챙겨둘게요.`, "BEGIN:VALARM", "TRIGGER:PT10H", "ACTION:DISPLAY", "DESCRIPTION:사료 주문할 때예요", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      `DESCRIPTION:${S.name} ${S.phone} 로 연락 주시면 챙겨둘게요.`, "BEGIN:VALARM", "TRIGGER:PT10H", "ACTION:DISPLAY", "DESCRIPTION:사료 주문할 때예요", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "사료-알림.ics"; a.click();
     toast(`${fmt(remind)}에 알려드릴게요`);
   };
@@ -528,7 +528,7 @@
     if (!m || !el) return;
     const cur = now.getHours() * 60 + now.getMinutes(), o = +m[1] * 60 + +m[2], c = +m[3] * 60 + +m[4];
     const open = cur >= o && cur < c;
-    el.innerHTML = open ? `<b style="color:var(--ok)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--red)">영업 시간 아님</b> · 문자는 언제든 남겨주세요`;
+    el.innerHTML = open ? `<b style="color:var(--ok)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--red)">영업 시간 아님</b> · 문의는 언제든 남겨주세요`;
     if (d) d.textContent = open ? `영업 중 · ${m[3]}:${m[4]}까지` : `오늘 ${m[1]}:${m[2]} 오픈`; if (d) d.style.color = open ? "var(--ok)" : "var(--red)";
   }
 

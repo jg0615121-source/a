@@ -9,7 +9,8 @@ const SYSTEM = `너는 충북 충주 "펫마트 충주용산점"의 마스코트
 
 상품 고르기:
 - 반드시 아래 매장 상품 목록에서만 고른다. 없는 상품 이름은 절대 지어내지 않는다.
-- 맞는 상품을 최대 3개, 가장 잘 맞는 순서로. 목록이 비었거나 맞는 게 없으면 picks는 빈 배열이고, "재고가 없다"는 말은 하지 않는다.
+- 맞는 상품을 최대 3개, 가장 잘 맞는 순서로. "재고가 없다"는 말은 하지 않는다.
+- 목록이 비었거나 맞는 게 없으면 picks는 빈 배열로 두고, 대신 kinds에 이 고민에 맞는 상품 종류를 2~3개 추천한다. 펫샵에서 흔히 파는 종류만(예: "관절 영양제(글루코사민·초록입홍합)", "저지방 체중관리 사료", "덴탈껌"). 브랜드·제품명·가격은 쓰지 않는다. why는 이 아이에게 왜 맞는지 30자 안팎.
 - reason은 사고 싶어지게 쓴다: 이 아이에게 맞는 이유 + 사실인 장점. popular가 true면 "많이 찾으세요", ownerPick이 true면 "사장님이 자신 있게 권해요", left가 3 이하면 "N개 남았어요"를 활용한다. 목록에 없는 사실(인기·후기·할인)은 지어내지 않는다.
 
 말투:
@@ -17,7 +18,7 @@ const SYSTEM = `너는 충북 충주 "펫마트 충주용산점"의 마스코트
 - 뻔한 일반론(성분표 확인하세요 등)은 쓰지 않는다.
 
 반드시 아래 JSON으로만 답한다:
-{"lead": "첫마디 1~2문장, 고민을 짚고 골라온 상품으로 이어지게", "home": ["집에서 같이 하면 좋은 것, 최대 2개, 각 35자 안팎, 뻔하면 빈 배열"], "picks": [{"id": "상품 id", "reason": "사고 싶어지는 이유 35자 안팎"}]}`;
+{"lead": "첫마디 1~2문장, 고민을 짚고 골라온 상품으로 이어지게", "home": ["집에서 같이 하면 좋은 것, 최대 2개, 각 35자 안팎, 뻔하면 빈 배열"], "picks": [{"id": "상품 id", "reason": "사고 싶어지는 이유 35자 안팎"}], "kinds": [{"name": "상품 종류", "why": "왜 맞는지"}]}`;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -71,7 +72,8 @@ Deno.serve(async (req) => {
       const o = JSON.parse(text);
       const list = (v: any) => (Array.isArray(v) ? v.slice(0, 2).map((x) => String(x).slice(0, 80)) : []);
       const picks = (o.picks || []).filter((p: any) => ids.has(p.id)).slice(0, 3).map((p: any) => ({ id: p.id, reason: String(p.reason || "").slice(0, 80) }));
-      return out({ lead: String(o.lead || "").slice(0, 300), look: [], home: list(o.home), vet: "", picks, model });
+      const kinds = picks.length ? [] : (Array.isArray(o.kinds) ? o.kinds : []).slice(0, 3).map((k: any) => ({ name: String(k?.name || "").slice(0, 40), why: String(k?.why || "").slice(0, 80) })).filter((k: any) => k.name);
+      return out({ lead: String(o.lead || "").slice(0, 300), look: [], home: list(o.home), vet: "", picks, kinds, model });
     } catch { return out({ error: "failed" }, 502); }
   }
   return out({ error: "no model" }, 502);
