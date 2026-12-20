@@ -21,6 +21,17 @@
   function closeSheet() { $("#sheetBg").classList.remove("on"); $("#sheet").classList.remove("on"); }
   $("#sheetBg").onclick = closeSheet;
 
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(); img.onload = () => {
+        const n = 600, c = document.createElement("canvas"); c.width = c.height = n;
+        const k = Math.min(img.width, img.height), sx = (img.width - k) / 2, sy = (img.height - k) / 2;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, n, n); g.drawImage(img, sx, sy, k, k, 0, 0, n, n);
+        res(c.toDataURL("image/jpeg", 0.78)); URL.revokeObjectURL(img.src);
+      }; img.onerror = rej; img.src = URL.createObjectURL(file);
+    });
+  }
+
   /* ---------- 잠금 ---------- */
   function lock() {
     if (sessionStorage.getItem("pm_admin_ok") === "1") return main();
@@ -34,7 +45,7 @@
   let tab = "today";
   function main() {
     app.innerHTML = `<div class="admin">
-      <div class="a-top"><h1>절미와 딱지 · 사장님</h1><span class="sp"></span>
+      <div class="a-top"><h1>절미와딱지 · 사장님</h1><span class="sp"></span>
         <a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>
         <a class="btn btn-line btn-sm" href="index.html" target="_blank">손님 화면</a></div>
       <div class="tabs">${[["today", "오늘"], ["products", "상품"], ["notices", "소식"], ["store", "매장 정보"], ["publish", "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
@@ -66,7 +77,7 @@
       <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
       <div class="box" style="padding:8px 12px"><table><thead><tr><th>상품</th><th class="hide">종류</th><th>가격</th><th class="hide">재고</th><th></th></tr></thead><tbody>
       ${list.map((p) => `<tr><td><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.sub ? " · 정기배송" : ""}</span></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${{ in: "있음", low: "적음", out: "품절" }[p.stock]}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
-      </tbody></table></div>`;
+      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. ‘+ 상품 추가’로 하나씩 넣어주세요. 사진은 휴대폰으로 바로 찍어도 돼요.</div>'}</div>`;
     $("#newP").onclick = () => editP();
     $("#pq").oninput = (e) => { pq = e.target.value.trim(); products(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
     $$("[data-e]").forEach((b) => (b.onclick = () => editP(D.products.find((p) => p.id === b.dataset.e))));
@@ -87,7 +98,7 @@
         <div class="field"><label>손님이 쓸 만한 단어 (쉼표로)</label><input name="tags" value="${esc((p.tags || []).join(", "))}" placeholder="말티즈, 눈물자국, 츄르"></div>
         <div class="field"><label>설명</label><textarea name="desc">${esc(p.desc)}</textarea></div>
         <div class="field"><label>사장님 한마디 (손님한테 그대로 보여요)</label><textarea name="note">${esc(p.note)}</textarea></div>
-        <div class="field"><label>사진 주소 (선택, images/파일이름.jpg)</label><input name="image" value="${esc(p.image || "")}" placeholder="images/salmon.jpg"></div>
+        <div class="field"><label>상품 사진</label><div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="thumb" style="${p.image ? `background-image:url('${esc(p.image)}')` : ""}"></div><div style="display:grid;gap:6px"><label class="btn btn-line btn-sm">사진 고르기 · 찍기<input type="file" id="pImg" accept="image/*" hidden></label>${p.image ? '<button type="button" class="btn btn-soft btn-sm" id="pImgDel">사진 빼기</button>' : ""}</div></div><input type="hidden" name="image" value="${esc(p.image || "")}"></div>
         ${p.cat === "사료" || isNew ? `<div class="grid2"><div class="field"><label>사료 칼로리 (kcal/kg, 급여량 계산용)</label><input name="kcal" type="number" value="${p.kcal || ""}"></div><div class="field"><label>한 봉 무게 (kg)</label><input name="bagKg" type="number" step="0.1" value="${p.bagKg || ""}"></div></div>` : ""}
         <div class="grid3"><div class="field"><label>재고</label><select name="stock"><option value="in" ${p.stock === "in" ? "selected" : ""}>있음</option><option value="low" ${p.stock === "low" ? "selected" : ""}>몇 개 안 남음</option><option value="out" ${p.stock === "out" ? "selected" : ""}>품절</option></select></div>
           <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="sub" ${p.sub ? "checked" : ""}>정기배송</label></div></div>
@@ -95,6 +106,12 @@
         <button class="btn btn-ink btn-block">저장</button>
         ${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delP">이 상품 삭제</button>'}
       </form>`);
+    const imgIn = $('input[name="image"]', s);
+    $("#pImg", s).onchange = async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const url = await shrink(file); imgIn.value = url; $("#thumb", s).style.backgroundImage = `url('${url}')`; toast("사진을 넣었어요");
+    };
+    const imgDel = $("#pImgDel", s); if (imgDel) imgDel.onclick = () => { imgIn.value = ""; $("#thumb", s).style.backgroundImage = ""; };
     $("#pF", s).onsubmit = (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
       const np = Object.assign({}, p, {
@@ -139,13 +156,13 @@
         <div class="field" style="margin-top:12px"><label>주소</label><input name="address" value="${esc(S.address)}"></div>
         <div class="field" style="margin-top:12px"><label>지도 검색어 (네이버·카카오맵에서 매장이 바로 나오는 이름)</label><input name="mapQuery" value="${esc(S.mapQuery)}"></div></div>
       <div class="box"><h2>영업시간</h2><div class="grid2">
-        <div class="field"><label>평일</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="10:00 – 21:00"></div>
-        <div class="field"><label>주말·공휴일</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="10:00 – 20:00"></div></div>
+        <div class="field"><label>영업시간 (매일 같으면 여기만)</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="09:00 – 22:00"></div>
+        <div class="field"><label>주말·공휴일이 다르면</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="비워두면 매일 같음"></div></div>
         <div class="grid3" style="margin-top:12px"><div class="field"><label>휴무</label><input name="closed" value="${esc(S.closed)}"></div><div class="field"><label>주차</label><input name="parking" value="${esc(S.parking)}"></div><div class="field"><label>배송 안내</label><input name="delivery" value="${esc(S.delivery)}"></div></div></div>
       <div class="box"><h2>정기배송 혜택 (한 줄에 하나)</h2><div class="field"><textarea name="perks" style="min-height:120px">${esc((S.subscriptionPerks || []).join("\n"))}</textarea></div></div>
       <div class="box"><h2>스탬프 · 확인 번호</h2><div class="grid3">
         <div class="field"><label>모으면 선물 (개)</label><input name="stampGoal" type="number" value="${S.stampGoal}"></div>
-        <div class="field"><label>선물</label><input name="stampReward" value="${esc(S.stampReward)}"></div>
+        <div class="field"><label>선물 (적어야 손님 화면에 스탬프가 보여요)</label><input name="stampReward" value="${esc(S.stampReward)}" placeholder="예: 간식 1봉"></div>
         <div class="field"><label>새 스탬프 확인 번호 (바꿀 때만)</label><input name="stampPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
         <div class="field" style="margin-top:12px;max-width:320px"><label>새 사장님 페이지 번호 (바꿀 때만, 6자리 이상)</label><input name="adminPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
       <button class="btn btn-ink">저장</button></form>`;
@@ -157,7 +174,7 @@
       Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, closed: f.closed, parking: f.parking, delivery: f.delivery,
         stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward,
         subscriptionPerks: f.perks.split("\n").map((x) => x.trim()).filter(Boolean),
-        hours: [{ day: "평일", time: f.h0 }, { day: "주말·공휴일", time: f.h1 }] });
+        hours: f.h1 ? [{ day: "평일", time: f.h0 }, { day: "주말·공휴일", time: f.h1 }] : [{ day: "매일", time: f.h0 }] });
       save(); toast("저장했어요");
     };
   }

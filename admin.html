@@ -30,7 +30,8 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .checks { display: flex; flex-wrap: wrap; gap: 6px; }
   .checks label { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; cursor: pointer; }
-  .checks input { accent-color: var(--ink); }
+  .checks input, .field .checks input { accent-color: var(--brand); width: 18px !important; height: 18px !important; padding: 0; flex: none; }
+  .thumb { width: 88px; height: 88px; border-radius: 10px; background: var(--surface) center/cover; border: 1px solid var(--line); }
   .stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
   .stat div { background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 18px; }
   .stat b { font-family: var(--serif); font-size: 30px; display: block; letter-spacing: -0.03em; }

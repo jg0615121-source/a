@@ -27,15 +27,16 @@
     모래: '<path d="M10 20h28l-3 18H13z"/><path d="M16 15c2-3 5-3 8 0s6 3 8 0"/><circle cx="18" cy="28" r="1"/><circle cx="25" cy="31" r="1"/><circle cx="30" cy="26" r="1"/>',
     위생: '<path d="M20 8h8v5h-8zM18 13h12l2 6v19a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V19z"/><path d="M24 25c-2 3-3 4-3 6a3 3 0 0 0 6 0c0-2-1-3-3-6z"/>',
     장난감: '<circle cx="24" cy="24" r="13"/><path d="M12 20c8 3 16 3 24 0M12 28c8-3 16-3 24 0"/>',
+    전체: '<rect x="10" y="10" width="11" height="11" rx="2"/><rect x="27" y="10" width="11" height="11" rx="2"/><rect x="10" y="27" width="11" height="11" rx="2"/><rect x="27" y="27" width="11" height="11" rx="2"/>',
     용품: '<path d="M14 34l12-12M26 22l4-10 6 6-10 4"/><path d="M12 36l2-2"/><circle cx="33" cy="15" r="1"/>'
   };
-  const glyph = (cat) => `<svg class="glyph" viewBox="0 0 48 48" fill="none" stroke="#3a3a32" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${G[cat] || G.용품}</svg>`;
+  const glyph = (cat) => `<svg class="glyph" viewBox="0 0 48 48" fill="none" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${G[cat] || G.용품}</svg>`;
   const I = {
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     paw: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>',
     msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
   };
-  const OWNER_FACE = '<svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#e6c98d"/><path d="M8 52c2-12 9-18 18-18s16 6 18 18z" fill="#c7903f"/><ellipse cx="26" cy="25" rx="12" ry="11.5" fill="#dca75a"/><path d="M15 20c-5 1-6 10-3 15 3 2 5-1 6-5z M37 20c5 1 6 10 3 15-3 2-5-1-6-5z" fill="#b97f33"/><ellipse cx="26" cy="30" rx="6" ry="4.5" fill="#f1d39c"/><ellipse cx="26" cy="28" rx="2.2" ry="1.6" fill="#2a2019"/><circle cx="21" cy="23" r="1.3" fill="#2a2019"/><circle cx="31" cy="23" r="1.3" fill="#2a2019"/></svg>';
+  const OWNER_FACE = '사장';
 
   /* ---------- 문자 · 전화 ---------- */
   const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
@@ -82,7 +83,7 @@
   function renderPets() {
     const a = activePet();
     const pill = $("#petPill");
-    pill.innerHTML = a ? `<span class="av">${esc(a.name[0])}</span><span>${esc(a.name)}</span>` : `<span class="av">+</span><span>우리 아이 등록</span>`;
+    pill.innerHTML = a ? `<span class="av">${esc(a.name[0])}</span><span>${esc(a.name)}</span>` : `<span class="av">+</span><span>우리 아이</span>`;
     const g = $("#greet");
     if (a) { g.textContent = `${a.name} 보호자님, 어서 오세요. ${a.name} 기준으로 골라드릴게요.`; g.classList.add("on"); } else g.classList.remove("on");
     $("#petList").innerHTML = pets.map((p) => `
@@ -104,22 +105,24 @@
       <p class="sub-t">이 휴대폰에만 저장되고, 상담할 때 자동으로 반영돼요.</p>
       <form id="petF">
         <div class="opt"><input type="radio" name="pet" id="pDog" value="dog" ${p.pet !== "cat" ? "checked" : ""}><label for="pDog">강아지</label><input type="radio" name="pet" id="pCat" value="cat" ${p.pet === "cat" ? "checked" : ""}><label for="pCat">고양이</label></div>
-        <div class="row2"><div class="field"><label>이름</label><input name="name" required maxlength="12" value="${esc(p.name || "")}" placeholder="보리"></div>
-        <div class="field"><label>품종</label><input name="breed" maxlength="16" value="${esc(p.breed || "")}" placeholder="말티즈"></div></div>
-        <div class="row2"><div class="field"><label>나이 (살)</label><input name="age" type="number" step="0.5" min="0" max="30" inputmode="decimal" value="${esc(p.age ?? "")}" placeholder="3"></div>
-        <div class="field"><label>몸무게 (kg)</label><input name="weight" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(p.weight || "")}" placeholder="4.2"></div></div>
-        <div class="field"><label>못 먹는 것 · 알러지</label><input name="allergy" maxlength="30" value="${esc(p.allergy || "")}" placeholder="예) 닭고기"></div>
+        <div class="row2"><div class="field"><label>이름</label><input name="name" required maxlength="12" value="${esc(p.name || "")}"></div>
+        <div class="field"><label>품종</label><input name="breed" maxlength="16" value="${esc(p.breed || "")}"></div></div>
+        <div class="row2"><div class="field"><label>나이 (살)</label><input name="age" type="number" step="0.5" min="0" max="30" inputmode="decimal" value="${esc(p.age ?? "")}"></div>
+        <div class="field"><label>몸무게 (kg)</label><input name="weight" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(p.weight || "")}"></div></div>
+        <div class="field"><label>못 먹는 것 · 알러지</label><input name="allergy" maxlength="30" value="${esc(p.allergy || "")}"></div>
         <div class="field"><label>생일 (선택)</label><input name="birthday" type="date" value="${esc(p.birthday || "")}"></div>
-        <button class="btn btn-ink btn-block" type="submit">저장하기</button>
+        <button class="btn btn-brand btn-block" type="submit">저장하기</button>
+        <button class="btn btn-line btn-block" type="submit" data-send="1">저장하고 사장님께도 보내기</button>
         ${p.id ? '<button class="btn btn-soft btn-block" type="button" id="petDel">삭제</button>' : ""}
       </form>`);
     $("#petF", s).onsubmit = (e) => {
-      e.preventDefault();
+      e.preventDefault(); const sendIt = e.submitter && e.submitter.dataset.send;
       const f = Object.fromEntries(new FormData(e.target));
       const np = derive(Object.assign({}, p, f, { id: p.id || "p" + Date.now() }));
       pets = p.id ? pets.map((x) => (x.id === p.id ? np : x)) : [...pets, np];
       activeId = np.id; store.set("pets", pets); store.set("activePet", activeId);
-      renderPets(); fillFeedFromPet(); closeSheet(); toast(`${np.name} 등록했어요`);
+      renderPets(); fillFeedFromPet(); setPetType(np.pet); closeSheet(); toast(`${np.name} 등록했어요`);
+      if (sendIt) openSms(`[${S.branch || S.name}] 우리 아이 등록해요\n${petLine(np)}${np.birthday ? "\n생일: " + np.birthday : ""}`);
     };
     const del = $("#petDel", s);
     if (del) del.onclick = () => { pets = pets.filter((x) => x.id !== p.id); activeId = pets[0] && pets[0].id; store.set("pets", pets); store.set("activePet", activeId); renderPets(); closeSheet(); };
@@ -252,7 +255,7 @@
   async function ask(q) {
     history = [q, ...history.filter((x) => x !== q)].slice(0, 8); store.set("history", history); renderHistory();
     ans.classList.add("on");
-    ans.innerHTML = `<div class="note"><div class="who">${OWNER_FACE}</div><div><div class="name">충주 펫마트 사장님</div><div class="typing"><i></i><i></i><i></i></div></div></div>`;
+    ans.innerHTML = `<div class="note"><div class="who">${OWNER_FACE}</div><div><div class="name">${esc(S.branch || S.name)} 사장님</div><div class="typing"><i></i><i></i><i></i></div></div></div>`;
     ans.scrollIntoView({ behavior: "smooth", block: "start" });
     const pet = activePet();
     const started = Date.now();
@@ -267,7 +270,7 @@
     const pet = activePet();
     ans.innerHTML = `
       <div class="note"><div class="who">${OWNER_FACE}</div><div>
-        <div class="name">충주 펫마트 사장님</div>
+        <div class="name">${esc(S.branch || S.name)} 사장님</div>
         <p class="lead">${esc(r.lead)}</p>
         ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
       </div></div>
@@ -291,18 +294,37 @@
   }
 
   /* ---------- 상품 목록 ---------- */
-  const filt = { pet: "all", cat: "all", q: "" };
-  const cats = ["all", ...new Set(P.map((p) => p.cat))];
-  $("#catSeg").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${c === "all" ? "on" : ""}">${c === "all" ? "모든 종류" : c}</button>`).join("");
-  function seg(id, key) { $$(`#${id} button`).forEach((b) => (b.onclick = () => { $$(`#${id} button`).forEach((x) => x.classList.remove("on")); b.classList.add("on"); filt[key] = b.dataset.v; renderGrid(); })); }
-  seg("petSeg", "pet"); seg("catSeg", "cat");
+  const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
+  const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
+  function setPetType(v) {
+    filt.pet = v; store.set("petType", v);
+    $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    renderCats(); renderGrid(); renderFeatured();
+  }
+  $$("#petSwitch button").forEach((b) => (b.onclick = () => setPetType(b.dataset.v)));
+  function setCat(c) { filt.cat = c; renderCats(); renderGrid(); }
+  function renderCats() {
+    const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
+    $("#catGrid").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}"><span class="ic">${glyph(c).replace('class="glyph"', "")}</span>${c}</button>`).join("") + `<button type="button" data-v="all" class="${filt.cat === "all" ? "on" : ""}"><span class="ic">${glyph("전체")}</span>전체</button>`;
+    $$("#catGrid button").forEach((b) => (b.onclick = () => { setCat(b.dataset.v); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); }));
+    $("#catSeg").innerHTML = ["all", ...cats].map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}">${c === "all" ? "전체" : c}</button>`).join("");
+    $$("#catSeg button").forEach((b) => (b.onclick = () => setCat(b.dataset.v)));
+  }
+  function renderFeatured() {
+    const list = P.filter((p) => p.featured && p.pet.includes(filt.pet) && p.stock !== "out");
+    $("#featured-sec").hidden = !list.length;
+    $("#featured").innerHTML = list.map((p) => cardHTML(p)).join(""); wireCards($("#featured"));
+  }
   $("#searchInput").addEventListener("input", (e) => { filt.q = e.target.value.trim(); renderGrid(); });
   function renderGrid() {
     const q = filt.q.toLowerCase();
-    let list = P.filter((p) => (filt.pet === "all" || p.pet.includes(filt.pet)) && (filt.cat === "all" || p.cat === filt.cat));
+    let list = P.filter((p) => p.pet.includes(filt.pet) && (filt.cat === "all" || p.cat === filt.cat));
     if (q) list = list.filter((p) => [p.name, p.desc, p.note, p.cat, ...(p.tags || []), ...(p.concerns || [])].join(" ").toLowerCase().includes(q));
     list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (a.stock === "out") - (b.stock === "out"));
-    $("#grid").innerHTML = list.length ? list.map((p) => cardHTML(p)).join("") : `<div class="empty">찾는 상품이 없네요. <a href="${smsHref(`[${S.name}] '${filt.q}' 찾고 있어요. 구할 수 있을까요?`)}" style="text-decoration:underline">사장님께 구해달라고 문자 보내기</a></div>`;
+    $("#countNote").textContent = P.length ? `${list.length}개` : "";
+    const want = filt.q || (filt.cat !== "all" ? filt.cat : "");
+    const msg = !P.length ? "<b>상품 목록을 준비하고 있어요</b>찾는 상품이 있으면 문자로 물어봐 주세요." : "<b>찾는 상품이 없어요</b>매장에 있는지, 구할 수 있는지 사장님께 물어봐 주세요.";
+    $("#grid").innerHTML = list.length ? list.map((p) => cardHTML(p)).join("") : `<div class="empty">${msg}<br><a class="btn btn-brand btn-sm" href="${smsHref(`[${S.branch || S.name}] ${want ? "'" + want + "' " : ""}찾고 있어요. 매장에 있을까요?\n\n`)}">사장님께 문자로 물어보기</a></div>`;
     wireCards($("#grid"));
   }
 
@@ -310,13 +332,14 @@
   const foods = P.filter((p) => p.kcal);
   function fillFoods() {
     const t = $("#fType").value;
-    $("#fFood").innerHTML = foods.filter((f) => f.pet.includes(t)).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("") + `<option value="custom">다른 사료 (평균 3,600kcal/kg)</option>`;
+    $("#fFood").innerHTML = foods.filter((f) => f.pet.includes(t)).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("") + `<option value="custom">다른 사료 (칼로리 직접 입력)</option>`;
+    $("#fKcalField").hidden = $("#fFood").value !== "custom";
   }
   const FACTOR = { dog: { neutered: 1.6, intact: 1.8, puppy: 2.5, senior: 1.4, diet: 1.0, active: 2.2 }, cat: { neutered: 1.2, intact: 1.4, puppy: 2.5, senior: 1.1, diet: 0.8, active: 1.6 } };
   let lastDaily = 0;
   function calcFeed() {
     const w = parseFloat($("#fWeight").value); const t = $("#fType").value; const st = $("#fStage").value;
-    const f = byId($("#fFood").value); const kcalKg = f ? f.kcal : 3600;
+    const f = byId($("#fFood").value); $("#fKcalField").hidden = !!f; const kcalKg = f ? f.kcal : (parseFloat($("#fKcal").value) || 3600);
     if (!(w > 0)) { $("#feedOut").innerHTML = `<div class="big">— <small>g / 하루</small></div><p>몸무게를 넣어주세요.</p>`; return; }
     const der = 70 * Math.pow(w, 0.75) * FACTOR[t][st];
     const g = Math.round((der / kcalKg) * 1000); lastDaily = g;
@@ -332,7 +355,7 @@
     if (a.life === "puppy") $("#fStage").value = "puppy"; else if (a.life === "senior") $("#fStage").value = "senior";
     calcFeed();
   }
-  ["fWeight", "fStage", "fFood"].forEach((id) => $("#" + id).addEventListener("input", calcFeed));
+  ["fWeight", "fStage", "fFood", "fKcal"].forEach((id) => $("#" + id).addEventListener("input", calcFeed));
   $("#fType").addEventListener("change", () => { fillFoods(); calcFeed(); });
 
   /* ---------- 떨어지는 날 ---------- */
@@ -368,6 +391,7 @@
   const PAW = '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>';
   function renderStamps() {
     const goal = S.stampGoal || 10;
+    $("#stampTool").hidden = !S.stampReward;
     $("#stampDesc").textContent = `${goal}개 모으면 ${S.stampReward}. 매장에서 구매하실 때 사장님이 찍어드려요.`;
     $("#stamps").innerHTML = Array.from({ length: goal }, (_, i) => i < stamps ? `<i class="on">${PAW}</i>` : `<i class="${i === goal - 1 ? "gift" : ""}">${i === goal - 1 ? "선물" : i + 1}</i>`).join("");
     $("#stampBtn").textContent = stamps >= goal ? "선물 받기" : "스탬프 받기";
@@ -390,6 +414,7 @@
   const subSelected = new Set();
   function renderSubPicks() {
     const subs = P.filter((p) => p.sub);
+    $("#subPicksField").hidden = !subs.length;
     $("#subPicks").innerHTML = subs.map((p) => `<button type="button" class="chip ${subSelected.has(p.id) ? "on" : ""}" data-id="${p.id}">${esc(p.name.replace(/\s*\(.*\)/, ""))}</button>`).join("");
     $$("#subPicks .chip").forEach((c) => (c.onclick = () => { subSelected.has(c.dataset.id) ? subSelected.delete(c.dataset.id) : subSelected.add(c.dataset.id); c.classList.toggle("on"); }));
   }
@@ -397,8 +422,9 @@
     e.preventDefault();
     const items = [...subSelected].map(byId).filter(Boolean);
     const name = $("#sName").value.trim(); if (name) store.set("myName", name);
-    const body = [`[${S.name} 정기배송 문의]`, `${name || "손님"}${$("#sArea").value ? " · " + $("#sArea").value : ""}`, `주기: ${$("#sCycle").value} · ${$("#sHow").value}`];
+    const body = [`[${S.branch || S.name} 정기배송 문의]`, `${name || "손님"}${$("#sArea").value ? " · " + $("#sArea").value : ""}`, `주기: ${$("#sCycle").value} · ${$("#sHow").value}`];
     if (items.length) { body.push("", "받고 싶은 상품"); items.forEach((p) => body.push(`- ${p.name} ${p.unit}`)); }
+    if ($("#sItems").value.trim()) body.push((items.length ? "" : "\n") + "상품: " + $("#sItems").value.trim());
     if (activePet()) body.push("", "우리 아이: " + petLine(activePet()));
     if ($("#sMemo").value.trim()) body.push("", $("#sMemo").value.trim());
     openSms(body.join("\n"));
@@ -407,15 +433,18 @@
   /* ---------- 소식 · 매장 ---------- */
   function renderStatic() {
     $("#perks").innerHTML = (S.subscriptionPerks || []).map((x) => `<li>${esc(x)}</li>`).join("");
-    $("#newsList").innerHTML = (DATA.notices || []).map((n) => `<article class="reveal"><span class="tag">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><time>${esc((n.date || "").replace(/-/g, ". "))}</time></article>`).join("");
-    if (!(DATA.notices || []).length) $("#news").style.display = "none";
+    $("#newsList").innerHTML = (DATA.notices || []).map((n) => `<article><span class="tag">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><time>${esc((n.date || "").replace(/-/g, ". "))}</time></article>`).join("");
+    $("#news").hidden = !(DATA.notices || []).length;
     $("#infoList").innerHTML = `
       <dt>매장</dt><dd><b>${esc(S.branch || S.name)}</b></dd>
       <dt>위치</dt><dd>${esc(S.address)}</dd>
       <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}<br><span class="muted">${esc(S.closed || "")}</span></dd>
       <dt>지금</dt><dd id="openNow"></dd>
-      <dt>주차</dt><dd>${esc(S.parking || "")}</dd>
-      <dt>배송</dt><dd>${esc(S.delivery || "")}</dd>`;
+      ${S.parking ? `<dt>주차</dt><dd>${esc(S.parking)}</dd>` : ""}
+      ${S.delivery ? `<dt>배송</dt><dd>${esc(S.delivery)}</dd>` : ""}
+      <dt>전화</dt><dd><b>${esc(S.phone)}</b></dd>`;
+    $("#scRows").innerHTML = `<div><dt>영업</dt><dd>${S.hours.map((h) => esc(h.day + " " + h.time)).join(" · ")}${S.closed ? " · " + esc(S.closed) : ""}</dd></div><div><dt>위치</dt><dd>${esc(S.address)}</dd></div><div><dt>전화</dt><dd>${esc(S.phone)}</dd></div>`;
+    $("#naverMap2").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#kakaoMap").href = "https://map.kakao.com/?q=" + encodeURIComponent(S.mapQuery || S.name);
     openNow();
@@ -425,13 +454,19 @@
     const h = S.hours[wk && S.hours[1] ? 1 : 0]; const m = (h.time || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
     const el = $("#openNow"); if (!m || !el) return;
     const cur = now.getHours() * 60 + now.getMinutes(), o = +m[1] * 60 + +m[2], c = +m[3] * 60 + +m[4];
-    el.innerHTML = cur >= o && cur < c ? `<b style="color:var(--moss)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--rust)">영업 전·후</b> · 문자는 언제든 남겨주세요`;
+    const open = cur >= o && cur < c;
+    el.innerHTML = open ? `<b style="color:var(--ok)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--red)">영업 시간 아님</b> · 문자는 언제든 남겨주세요`;
+    const d = $("#openDot"); d.textContent = open ? `영업 중 · ${m[3]}:${m[4]}까지` : `오늘 ${m[1]}:${m[2]} 오픈`; d.style.color = open ? "var(--ok)" : "var(--red)";
   }
 
   /* ---------- 스크롤 효과 ---------- */
   function effects() {
-    const top = $("#top");
-    addEventListener("scroll", () => top.classList.toggle("scrolled", scrollY > 8), { passive: true });
+    const fab = $("#fab"), consult = $("#askForm");
+    addEventListener("scroll", () => fab.classList.toggle("on", consult.getBoundingClientRect().bottom < 0), { passive: true });
+    fab.onclick = () => { document.getElementById("ask").scrollIntoView({ behavior: "smooth" }); setTimeout(() => input.focus({ preventScroll: true }), 450); };
+    const secs = ["ask", "shop", "subscribe", "tools", "visit"].map((id) => document.getElementById(id));
+    const tabs = $$(".tabs a");
+    addEventListener("scroll", () => { let cur = 0; secs.forEach((el, i) => { if (el.getBoundingClientRect().top < 140) cur = i; }); tabs.forEach((t, i) => t.classList.toggle("on", i === cur)); }, { passive: true });
     if ("IntersectionObserver" in window) {
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
       $$(".reveal").forEach((el) => io.observe(el));
@@ -439,7 +474,7 @@
   }
 
   /* ---------- 시작 ---------- */
-  bind(); renderStatic(); renderPets(); renderHistory(); renderGrid(); syncCart();
+  bind(); renderStatic(); renderPets(); renderHistory(); setPetType(activePet() ? activePet().pet : filt.pet); syncCart();
   fillFoods(); fillFeedFromPet(); renderStamps(); renderSubPicks(); effects(); birthdayCheck();
   const run = store.get("run", null);
   $("#rStart").value = (run && run.start) || new Date().toISOString().slice(0, 10);

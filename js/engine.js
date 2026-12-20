@@ -144,14 +144,14 @@
     const who = (profile && profile.name && r.fromProfile && r.fromProfile.includes("pet")) ? profile.name : subject(r);
     let lead, tip = "";
     if (!items.length) {
-      lead = "말씀하신 걸로는 매장에 딱 맞는 게 안 보이네요. 문자 한 통 주시면 사장님이 직접 찾아서 알려드릴게요.";
+      lead = products.length ? "말씀하신 내용에 딱 맞는 상품이 목록에 없어요. 문자로 보내주시면 사장님이 매장에서 직접 찾아보고 답해드려요." : "매장 상품 목록을 정리하고 있어서 지금은 바로 골라드리기 어려워요. 아래 버튼으로 보내주시면 사장님이 직접 보고 답해드려요.";
     } else if (r.concerns.length) {
-      lead = `${who} ${r.concerns.slice(0, 2).join("·")} 쪽이 신경 쓰이시는군요. 매장에서 많이 찾으시는 걸로 ${items.length}가지 골라봤어요.`;
+      lead = `${who} ${r.concerns.slice(0, 2).join("·")} 쪽이 신경 쓰이시는군요. 매장 상품 중에 맞을 만한 걸로 ${items.length}가지 골라봤어요.`;
       tip = CONCERN_TIP[r.concerns[0]] || "";
     } else if (r.cats.length) {
-      lead = `${who} ${r.cats[0]} 찾으시는군요. 요즘 반응 좋은 순서로 보여드릴게요.`;
+      lead = `${who} ${r.cats[0]} 찾으시는군요. 매장에 있는 걸로 보여드릴게요.`;
     } else {
-      lead = `${who}한테 무난하게 잘 맞는 것부터 보여드릴게요. 나이나 고민(관절, 피부, 입맛 같은)을 같이 말씀해주시면 더 정확해져요.`;
+      lead = `${who}한테 무난한 것부터 보여드릴게요. 나이나 고민을 같이 적어주시면 더 정확해져요.`;
     }
     if (!r.pet && items.length) tip = tip || "강아지인지 고양이인지 알려주시면 더 좁혀드릴 수 있어요.";
     return { parsed: r, lead, tip, items, source: "local" };
