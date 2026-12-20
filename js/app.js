@@ -55,7 +55,7 @@
     [["jeolmi", ".pal.dog .ph"], ["ddakji", ".pal.cat .ph"]].forEach(([k, sel]) => {
       const src = S[k + "Photo"], ph = $(sel); if (!src || !ph) return;
       const old = $("img", ph); if (old) old.remove();
-      const im = new Image(); im.src = src; im.alt = k === "jeolmi" ? "절미" : "딱지"; ph.prepend(im);
+      const im = new Image(); im.src = src; im.alt = k === "jeolmi" ? "인절미" : "코딱지"; ph.prepend(im);
     });
   }
   function bind() {

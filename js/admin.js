@@ -131,7 +131,7 @@
   /* 소식 */
   function notices() {
     $("#panel").innerHTML = `<div style="margin-bottom:14px"><button class="btn btn-ink btn-sm" id="newN">+ 이야기 올리기</button></div>
-      ${(D.notices || []).map((n) => `<div class="box" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><span class="st">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div><button class="btn btn-soft btn-sm" data-n="${n.id}">수정</button></div>`).join("") || '<div class="empty">아직 올린 이야기가 없어요. 절미·딱지 사진, 새로 들어온 상품, 할인 소식을 올려보세요. 손님 화면 맨 위에 떠요.</div>'}`;
+      ${(D.notices || []).map((n) => `<div class="box" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><span class="st">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div><button class="btn btn-soft btn-sm" data-n="${n.id}">수정</button></div>`).join("") || '<div class="empty">아직 올린 이야기가 없어요. 인절미·코딱지 사진, 새로 들어온 상품, 할인 소식을 올려보세요. 손님 화면 맨 위에 떠요.</div>'}`;
     $("#newN").onclick = () => editN();
     $$("[data-n]").forEach((b) => (b.onclick = () => editN(D.notices.find((n) => n.id === b.dataset.n))));
   }
@@ -141,7 +141,7 @@
       <div class="grid2"><div class="field"><label>꼬리표</label><input name="tag" value="${esc(n.tag)}" placeholder="이번 주 / 입고 / 할인"></div><div class="field"><label>날짜</label><input name="date" type="date" value="${esc(n.date)}"></div></div>
       <div class="field"><label>제목</label><input name="title" required value="${esc(n.title)}"></div>
       <div class="field"><label>내용</label><textarea name="body">${esc(n.body)}</textarea></div>
-      <div class="field"><label>사진 (절미·딱지, 새로 들어온 상품 등)</label><div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="nThumb" style="${n.image ? `background-image:url('${esc(n.image)}')` : ""}"></div><label class="btn btn-line btn-sm">사진 고르기 · 찍기<input type="file" id="nImg" accept="image/*" hidden></label></div><input type="hidden" name="image" value="${esc(n.image || "")}"></div>
+      <div class="field"><label>사진 (인절미·코딱지, 새로 들어온 상품 등)</label><div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="nThumb" style="${n.image ? `background-image:url('${esc(n.image)}')` : ""}"></div><label class="btn btn-line btn-sm">사진 고르기 · 찍기<input type="file" id="nImg" accept="image/*" hidden></label></div><input type="hidden" name="image" value="${esc(n.image || "")}"></div>
       <button class="btn btn-ink btn-block">저장</button>${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delN">삭제</button>'}</form>`);
     $("#nImg", s).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const url = await shrink(f, 720, 900); $('input[name="image"]', s).value = url; $("#nThumb", s).style.backgroundImage = `url('${url}')`; };
     $("#nF", s).onsubmit = (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const nn = Object.assign({}, n, f); D.notices = isNew ? [nn, ...(D.notices || [])] : D.notices.map((x) => (x.id === n.id ? nn : x)); save(); closeSheet(); notices(); };
@@ -157,8 +157,8 @@
         <div class="field"><label>사장님 번호 (문의가 오는 번호)</label><input name="phone" value="${esc(S.phone)}"></div></div>
         <div class="field" style="margin-top:12px"><label>주소</label><input name="address" value="${esc(S.address)}"></div>
         <div class="field" style="margin-top:12px"><label>지도 검색어 (네이버·카카오맵에서 매장이 바로 나오는 이름)</label><input name="mapQuery" value="${esc(S.mapQuery)}"></div></div>
-      <div class="box"><h2>절미 · 딱지 사진 (첫 화면 동그라미)</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">휴대폰으로 바로 찍어도 돼요. 얼굴이 가운데 오게 찍으면 예쁘게 나와요.</p>
-        <div class="grid2">${["jeolmi", "ddakji"].map((k) => `<div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="t_${k}" style="border-radius:50%;${S[k + "Photo"] ? `background-image:url('${S[k + "Photo"]}')` : ""}"></div><div><b>${k === "jeolmi" ? "절미" : "딱지"}</b><br><label class="btn btn-line btn-sm" style="margin-top:6px">사진 고르기 · 찍기<input type="file" accept="image/*" data-k="${k}" class="mascot" hidden></label></div></div>`).join("")}</div></div>
+      <div class="box"><h2>인절미 · 코딱지 사진 (첫 화면 동그라미)</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">휴대폰으로 바로 찍어도 돼요. 얼굴이 가운데 오게 찍으면 예쁘게 나와요.</p>
+        <div class="grid2">${["jeolmi", "ddakji"].map((k) => `<div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="t_${k}" style="border-radius:50%;${S[k + "Photo"] ? `background-image:url('${S[k + "Photo"]}')` : ""}"></div><div><b>${k === "jeolmi" ? "인절미" : "코딱지"}</b><br><label class="btn btn-line btn-sm" style="margin-top:6px">사진 고르기 · 찍기<input type="file" accept="image/*" data-k="${k}" class="mascot" hidden></label></div></div>`).join("")}</div></div>
       <div class="box"><h2>영업시간</h2><div class="grid2">
         <div class="field"><label>영업시간 (매일 같으면 여기만)</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="09:00 – 22:00"></div>
         <div class="field"><label>주말·공휴일이 다르면</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="비워두면 매일 같음"></div></div>
