@@ -314,7 +314,7 @@
   const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
   function setPetType(v) {
     filt.pet = v; store.set("petType", v); document.body.dataset.mode = v;
-    const t = $("#stageTitle"); if (t) { t.innerHTML = "고민만 적어주세요<br>맞는 건 저희가 고를게요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
+    const t = $("#stageTitle"); if (t) { t.innerHTML = "사료 바꿀까, 간식은 뭘 줄까<br>편하게 물어보세요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
     $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     renderCats(); renderGrid(); renderFeatured();
   }
@@ -325,7 +325,7 @@
   function renderCats() {
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
     if ($("#catGrid")) $("#catGrid").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}"><span class="ic">${glyph(c).replace('class="glyph"', "")}</span>${c}</button>`).join("") + `<button type="button" data-v="all" class="${filt.cat === "all" ? "on" : ""}"><span class="ic">${glyph("전체")}</span>전체</button>`;
-    $$("#catGrid button").forEach((b) => (b.onclick = () => { setCat(b.dataset.v); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); }));
+    $$("#catGrid button").forEach((b) => (b.onclick = () => { setCat(b.dataset.v); }));
     if ($("#catSeg")) $("#catSeg").innerHTML = ["all", ...cats].map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}">${c === "all" ? "전체" : c}</button>`).join("");
     $$("#catSeg button").forEach((b) => (b.onclick = () => setCat(b.dataset.v)));
   }

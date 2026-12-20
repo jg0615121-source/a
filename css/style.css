@@ -587,3 +587,5 @@ footer b { color: var(--ink) !important; }
   .visit-map img { width: 720px; }
 }
 @media (max-width: 640px) { .bar { height: 52px; padding-top: 0 !important; padding-bottom: 0 !important; } .subbar { height: 40px; padding-top: 0 !important; padding-bottom: 0 !important; } }
+
+#shop .cat-grid{margin:4px 0 18px}
