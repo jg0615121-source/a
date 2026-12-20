@@ -251,7 +251,7 @@
     const catalog = P.filter((p) => p.stock !== "out").map((p) => ({ id: p.id, name: p.name, cat: p.cat, pet: p.pet, life: p.life, size: p.size, concerns: p.concerns, tags: p.tags, price: p.price, unit: p.unit, desc: p.desc, note: p.note }));
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), C.aiTimeoutMs || 9000);
     try {
-      const r = await fetch(C.aiEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      const r = await fetch(C.aiEndpoint, { method: "POST", headers: { "Content-Type": "application/json", ...(C.supabaseKey ? { apikey: C.supabaseKey, Authorization: "Bearer " + C.supabaseKey } : {}) }, signal: ctl.signal,
         body: JSON.stringify({ query: q, catalog, pet: pet ? { name: pet.name, pet: pet.pet, breed: pet.breed, age: pet.age, weight: pet.weight, allergy: pet.allergy } : null }) });
       if (!r.ok) return null;
       const j = await r.json();
