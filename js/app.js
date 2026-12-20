@@ -258,7 +258,10 @@
       const items = (j.picks || []).map((x) => ({ product: byId(x.id), reason: x.reason })).filter((x) => x.product);
       if (!j.lead) return null;
       const arr = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean).slice(0, 3) : []);
-      return { lead: j.lead, tip: j.tip || "", items, look: arr(j.look), home: arr(j.home), vet: j.vet || "", parsed: PMEngine.parse(q, pet), source: "ai" };
+      // 상품 목록이 아직 비어 있을 때 '재고가 없다'는 식의 말은 사실이 아니므로 뺀다
+      let lead = String(j.lead);
+      if (!catalog.length) lead = (lead.match(/[^.!?]+[.!?]?/g) || [lead]).filter((x) => !/재고|매장에\s*(적합|맞는|있는|없)|상품이 없/.test(x)).join("").trim() || lead;
+      return { lead, tip: j.tip || "", items, look: arr(j.look), home: arr(j.home), vet: j.vet || "", parsed: PMEngine.parse(q, pet), source: "ai" };
     } catch { return null; } finally { clearTimeout(t); }
   }
 
