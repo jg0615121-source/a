@@ -488,3 +488,19 @@ body[data-mode="cat"] .mcard.cat:has(img) { display: block; }
 .visit-side { justify-content: center; }
 .visit-side .phone { margin-top: 14px; }
 @media (max-width: 760px) { .sub-copy { padding: 0 2px 4px; } }
+/* 매장 위치 지도 */
+.visit-map { position: relative; border-radius: 18px; overflow: hidden; background: var(--surface); min-height: 340px; display: flex; flex-direction: column; border: 1px solid var(--line); }
+.visit-map iframe { flex: 1; width: 100%; min-height: 300px; border: 0; display: block; }
+.map-go { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: #fff; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.map-go span { font-size: 13px; font-weight: 700; color: var(--ink); margin-right: 4px; }
+.map-go a { font-size: 13px; font-weight: 600; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); background: #fff; }
+.map-go a:hover { border-color: var(--ink); }
+@media (max-width: 760px) { .visit-map { min-height: 0; } .visit-map iframe { min-height: 260px; } }
+.now-line { font-size: 13.5px; color: var(--brand-ink, #b45309); font-weight: 600; }
+/* 휴대폰: 하단 메뉴가 있으니 위쪽 글자 메뉴는 숨기고, 질문창이 첫 화면에 보이게 */
+@media (max-width: 640px) {
+  .subbar .tabs { display: none; }
+  .mascot { order: 0 !important; }
+  .stage-copy { order: -1; }
+}
+@media (max-width: 640px) { .fab { display: none !important; } }

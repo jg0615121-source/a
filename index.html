@@ -48,7 +48,7 @@
     <div class="wrap stage-grid">
       <div class="stage-copy">
         <h1 id="stageTitle">뭐가 맞을지 모르겠으면<br>물어보세요</h1>
-        <p class="lede" id="stageLede">아이 나이랑 고민을 적어주시면 사료, 간식, 용품 중에서 매장에 있는 걸로 골라드려요.</p>
+        <p class="lede" id="stageLede">나이랑 고민을 적어주시면 맞는 상품을 찾아드려요. 더 자세한 건 사장님께 바로 문자나 전화로 물어보시면 돼요.</p>
         <p class="greet" id="greet"></p>
         <form class="ask" id="askForm" autocomplete="off">
           <textarea id="askInput" rows="2" placeholder="아이 나이랑 고민을 적어주세요" aria-label="질문 입력"></textarea>
@@ -83,13 +83,6 @@
     </div>
   </section>
 
-
-  <!-- 카테고리 -->
-  <section class="block tight" id="cats-sec">
-    <div class="wrap">
-      <div class="cat-grid" id="catGrid"></div>
-    </div>
-  </section>
 
   <!-- 우리 아이 -->
   <section class="block tight" id="pets">
@@ -131,7 +124,6 @@
         <ul class="perks" id="perks"></ul>
       </div>
       <form class="sub-form" id="subForm">
-        <h3>정기배송 문의</h3>
         <div class="field" id="subPicksField"><label>받고 싶은 상품</label><div class="pick-list" id="subPicks"></div></div>
         <div class="field"><label for="sItems">상품 이름 (직접 적기)</label><input id="sItems" placeholder="사료·모래 이름을 적어주세요"></div>
         <div class="row2">
@@ -214,16 +206,17 @@
         <h2 data-bind="store.branch">펫마트 충주용산점</h2>
         <dl class="info" id="infoList"></dl>
         <div class="map-btns">
-          <a class="btn btn-line btn-sm" id="naverMap" target="_blank" rel="noopener">네이버 지도</a>
-          <a class="btn btn-line btn-sm" id="kakaoMap" target="_blank" rel="noopener">카카오맵</a>
+          <a class="btn btn-brand btn-sm" data-tel>전화하기</a>
+          <a class="btn btn-line btn-sm" data-sms="general">문자 보내기</a>
         </div>
       </div>
-      <div class="visit-side">
-        <h3>찾는 상품이 없으면<br>문자 주세요</h3>
-        <div class="phone" data-bind="store.phone">010-3654-9822</div>
-        <div class="map-btns">
-          <a class="btn btn-brand" data-tel>전화하기</a>
-          <a class="btn btn-line" data-sms="general">문자 보내기</a>
+      <div class="visit-map">
+        <iframe id="mapFrame" title="매장 위치 지도" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <div class="map-go">
+          <span>길찾기</span>
+          <a id="naverMap" target="_blank" rel="noopener">네이버 지도</a>
+          <a id="kakaoMap" target="_blank" rel="noopener">카카오맵</a>
+          <a id="tMap" target="_blank" rel="noopener">티맵</a>
         </div>
       </div>
     </div>
@@ -240,8 +233,8 @@
 <button class="fab" id="fab" type="button" aria-label="상담하기">상담</button>
 
 <nav class="dock" aria-label="하단 메뉴">
-  <a href="#ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>홈</a>
-  <a href="#cats-sec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>카테고리</a>
+  <a href="#ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>상담</a>
+  <a href="#shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>상품</a>
   <button type="button" id="dockCart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>픽업<span class="count" data-cart-count></span></button>
   <a href="#pets"><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>우리 아이</a>
   <a href="#visit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>매장</a>

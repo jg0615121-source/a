@@ -287,6 +287,7 @@
       <div class="answer-cta">
         <p>이대로 사장님께 보내두시면 확인하고 답장 드려요.<small>${pet ? esc(pet.name) + " 정보도 같이 보내져요 · " : ""}문자 앱이 열려요</small></p>
         <button class="btn btn-gold" type="button" id="sendRec">${I.msg} 사장님께 보내기</button>
+        <a class="btn btn-line" href="tel:${phoneDigits}">전화로 물어보기</a>
         ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
       </div>`;
     wireCards(ans);
@@ -317,7 +318,7 @@
   function setCat(c) { filt.cat = c; renderCats(); renderGrid(); }
   function renderCats() {
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
-    $("#catGrid").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}"><span class="ic">${glyph(c).replace('class="glyph"', "")}</span>${c}</button>`).join("") + `<button type="button" data-v="all" class="${filt.cat === "all" ? "on" : ""}"><span class="ic">${glyph("전체")}</span>전체</button>`;
+    if ($("#catGrid")) $("#catGrid").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}"><span class="ic">${glyph(c).replace('class="glyph"', "")}</span>${c}</button>`).join("") + `<button type="button" data-v="all" class="${filt.cat === "all" ? "on" : ""}"><span class="ic">${glyph("전체")}</span>전체</button>`;
     $$("#catGrid button").forEach((b) => (b.onclick = () => { setCat(b.dataset.v); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); }));
     $("#catSeg").innerHTML = ["all", ...cats].map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}">${c === "all" ? "전체" : c}</button>`).join("");
     $$("#catSeg button").forEach((b) => (b.onclick = () => setCat(b.dataset.v)));
@@ -455,8 +456,7 @@
     if ($("#ssHours")) $("#ssHours").textContent = S.hours.map((h) => (h.day === "매일" ? "" : h.day + " ") + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
     $("#infoList").innerHTML = `
       <dt>위치</dt><dd>${esc(S.address)}</dd>
-      <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}<br><span class="muted">${esc(S.closed || "")}</span></dd>
-      <dt>지금</dt><dd id="openNow"></dd>
+      <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}${S.closed ? " · " + esc(S.closed) : ""}<br><span id="openNow" class="now-line"></span></dd>
       ${S.staffed ? `<dt>운영</dt><dd>${esc(S.staffed)}</dd>` : ""}
       ${S.parking ? `<dt>주차</dt><dd>${esc(S.parking)}</dd>` : ""}
       ${S.delivery ? `<dt>배달</dt><dd>${esc(S.delivery)}</dd>` : ""}
@@ -466,6 +466,9 @@
     if ($("#naverMap2")) $("#naverMap2").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#kakaoMap").href = "https://map.kakao.com/?q=" + encodeURIComponent(S.mapQuery || S.name);
+    const addr = (S.address || "").replace(/\s*\(.*\)\s*$/, "");
+    if ($("#tMap")) $("#tMap").href = "https://tmap.life/route/search?name=" + encodeURIComponent(S.mapQuery || S.name);
+    if ($("#mapFrame") && addr) $("#mapFrame").src = "https://maps.google.com/maps?hl=ko&z=17&output=embed&q=" + encodeURIComponent(addr);
     openNow();
   }
   function openNow() {
@@ -477,7 +480,7 @@
       const cur = now.getHours() * 60 + now.getMinutes();
       const staff = sm ? cur >= +sm[1] * 60 + +sm[2] && cur < +sm[3] * 60 + +sm[4] : null;
       const sub = staff === null ? "" : staff ? " · 지금 직원 있어요" : " · 지금은 무인 셀프";
-      if (el) el.innerHTML = `<b>24시간 영업</b>${sub}`;
+      if (el) el.textContent = staff === null ? "" : staff ? "지금 직원 있어요" : "지금은 무인 셀프 시간이에요";
       if (d) d.textContent = staff === null ? "" : staff ? "지금 직원 있어요" : "지금은 무인 셀프";
       return;
     }
