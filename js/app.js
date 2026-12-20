@@ -36,13 +36,40 @@
     paw: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>',
     msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
   };
-  const OWNER_FACE = '사장';
+  const nu = (p) => (p.unit && !p.name.replace(/\s/g, "").includes(p.unit.replace(/\s/g, "")) ? `${p.name} ${p.unit}` : p.name);
+  const TITLE = '<span class="nw">사료 바꿀까,</span> <span class="nw">간식은 뭘 줄까</span><br><span class="nw">편하게 물어보세요</span>';
+  const OWNER_FACE = '<img src="images/jeolmi.jpg" alt="">';
+  const AI_NAME = '인절미 <span class="ai-tag">AI</span>';
+  // 남은 수량: qty가 있으면 숫자로, 없으면 재고 상태로
+  const qtyText = (p) => (p.stock === "out" || p.qty === 0 ? "품절" : Number.isFinite(p.qty) ? `${p.qty}개 남았어요` : p.stock === "low" ? "몇 개 안 남았어요" : "");
 
   /* ---------- 문자 · 전화 ---------- */
   const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
   const DB = window.PM_DB || { savePet() {}, deletePet() {}, log() {}, on: false };
   // 문자 앱을 열면서 사장님 페이지 '손님 문의'에도 기록
-  const openSms = (body, kind) => { DB.log(kind || "general", { text: body }); location.href = smsHref(body); };
+  const isPhone = isIOS || /Android|Mobi/i.test(navigator.userAgent);
+  // 폰: 문자 앱으로. PC: 문자 앱이 없으니 사장님 관리 화면으로 바로 보내고, 답장 받을 번호를 받는다
+  const openSms = (body, kind) => {
+    if (isPhone) { DB.log(kind || "general", { text: body }); location.href = smsHref(body); return; }
+    const s = openSheet(`<h3>사장님께 보내기</h3><p class="sub-t">보내시면 사장님 화면에 바로 떠요. 확인하고 연락드릴게요.</p>
+      <form id="pcSend" class="stack">
+        <div class="field"><label>보낼 내용</label><textarea name="text" rows="7">${esc(body)}</textarea></div>
+        <div class="field"><label>답장 받을 번호</label><input name="phone" type="tel" inputmode="tel" placeholder="010-0000-0000" required></div>
+        <button class="btn btn-ink btn-block">보내기</button>
+        <p class="muted" style="font-size:13.5px;text-align:center">급하시면 <a href="tel:${phoneDigits}" style="text-decoration:underline">${esc(S.phone)}</a>로 전화 주세요.</p>
+      </form>`);
+    $("#pcSend", s).onsubmit = async (e) => {
+      e.preventDefault(); const fd = new FormData(e.target); const phone = fd.get("phone").trim();
+      if (phone.replace(/\D/g, "").length < 9) { toast("번호를 확인해 주세요"); return; }
+      await DB.log(kind || "general", { text: fd.get("text") + "\n\n답장 번호: " + phone, phone });
+      closeSheet(); toast("사장님께 보냈어요. 확인하고 연락드릴게요");
+    };
+  };
+  // PC에서 문자 링크를 누르면 위 창으로
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="sms:"]'); if (!a || isPhone) return;
+    e.preventDefault(); const m = a.getAttribute("href").match(/body=([^&]*)/); openSms(m ? decodeURIComponent(m[1]) : `[${S.name}] 문의드려요.\n\n`, "general");
+  });
   $$("[data-tel]").forEach((a) => (a.href = "tel:" + phoneDigits));
   $$('[data-sms="general"]').forEach((a) => (a.href = smsHref(`[${S.name}] 안녕하세요, 문의드려요.\n\n`)));
 
@@ -148,7 +175,8 @@
   /* ---------- 상품 카드 ---------- */
   let cart = store.get("cart", {});
   function cardHTML(p, reason) {
-    const flag = p.stock === "out" ? '<span class="flag out">품절</span>' : p.stock === "low" ? '<span class="flag low">몇 개 안 남았어요</span>' : p.featured ? '<span class="flag pick">사장님 추천</span>' : "";
+    const left = qtyText(p);
+    const flag = p.stock === "out" || p.qty === 0 ? '<span class="flag out">품절</span>' : p.stock === "low" || (Number.isFinite(p.qty) && p.qty <= 3) ? `<span class="flag low">${left}</span>` : p.popular ? '<span class="flag pick">잘 나가요</span>' : p.featured ? '<span class="flag pick">사장님 추천</span>' : "";
     const pets = p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·");
     return `<article class="card" data-id="${p.id}">
       <div class="card-visual v-${p.cat}" data-open>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : glyph(p.cat)}${flag}</div>
@@ -157,6 +185,7 @@
         <h3 data-open>${esc(p.name)}</h3>
         ${reason ? `<div class="why">${esc(reason)}</div>` : ""}
         ${p.note ? `<p class="quote">“${esc(p.note)}”</p>` : ""}
+        ${left && !(p.stock === "low" || p.qty <= 3) ? `<div class="left">${left}</div>` : ""}
         <div class="card-foot"><span class="price">${won(p.price)}</span><button type="button" class="add ${cart[p.id] ? "added" : ""}" data-add>${cart[p.id] ? "담았어요" : "픽업 담기"}</button></div>
       </div></article>`;
   }
@@ -171,7 +200,7 @@
     const s = openSheet(`
       <div class="detail-visual v-${p.cat}">${p.image ? `<img src="${esc(p.image)}" alt="">` : glyph(p.cat)}</div>
       <h3>${esc(p.name)}</h3>
-      <p class="sub-t">${esc(p.cat)} · ${esc(p.unit)} · ${won(p.price)}${p.stock === "low" ? " · 몇 개 안 남았어요" : p.stock === "out" ? " · 지금 품절" : ""}</p>
+      <p class="sub-t">${esc(p.cat)} · ${esc(p.unit)} · ${won(p.price)}${qtyText(p) ? " · " + qtyText(p) : ""}</p>
       <div class="stack">
         <p>${esc(p.desc)}</p>
         ${p.note ? `<div class="owner-say"><small>사장님 한마디</small>${esc(p.note)}</div>` : ""}
@@ -182,7 +211,7 @@
         </div>
       </div>`);
     $("#dAdd", s).onclick = () => { if (!cart[p.id]) toggleCart(p.id); closeSheet(); };
-    $("#dAsk", s).onclick = () => openSms(`[${S.name} 상품 문의]\n${p.name} (${p.unit})\n${activePet() ? "우리 아이: " + petLine(activePet()) + "\n" : ""}\n문의 내용: `);
+    $("#dAsk", s).onclick = () => openSms(`[${S.name} 상품 문의]\n${nu(p)}\n${activePet() ? "우리 아이: " + petLine(activePet()) + "\n" : ""}\n문의 내용: `);
     const sb = $("#dSub", s); if (sb) sb.onclick = () => { closeSheet(); subSelected.add(p.id); renderSubPicks(); document.getElementById("subscribe").scrollIntoView(); };
   }
 
@@ -223,7 +252,7 @@
     $("#pickF", s).onsubmit = (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); store.set("myName", f.name);
       const d = new Date(f.day); const dd = `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`;
-      openSms(`[${S.name} 픽업 요청]\n${f.name}님 · ${dd} ${f.time} · ${f.how}\n\n${ids.map((id) => `- ${byId(id).name} ${byId(id).unit} × ${cart[id]}`).join("\n")}\n\n예상 ${won(total)}${activePet() ? "\n우리 아이: " + petLine(activePet()) : ""}`, "pickup");
+      openSms(`[${S.name} 픽업 요청]\n${f.name}님 · ${dd} ${f.time} · ${f.how}\n\n${ids.map((id) => `- ${nu(byId(id))} × ${cart[id]}`).join("\n")}\n\n예상 ${won(total)}${activePet() ? "\n우리 아이: " + petLine(activePet()) : ""}`, "pickup");
     };
   }
   $("#cartBtn").onclick = cartSheet; $("#dockCart").onclick = cartSheet;
@@ -248,7 +277,7 @@
   async function tryAI(q, pet) {
     const C = window.PM_CONFIG || {};
     if (!C.aiEndpoint || location.protocol === "file:") return null;
-    const catalog = P.filter((p) => p.stock !== "out").map((p) => ({ id: p.id, name: p.name, cat: p.cat, pet: p.pet, life: p.life, size: p.size, concerns: p.concerns, tags: p.tags, price: p.price, unit: p.unit, desc: p.desc, note: p.note }));
+    const catalog = P.filter((p) => p.stock !== "out" && p.qty !== 0).map((p) => ({ id: p.id, name: p.name, left: Number.isFinite(p.qty) ? p.qty : undefined, popular: p.popular || undefined, ownerPick: p.featured || undefined, cat: p.cat, pet: p.pet, life: p.life, size: p.size, concerns: p.concerns, tags: p.tags, price: p.price, unit: p.unit, desc: p.desc, note: p.note }));
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), C.aiTimeoutMs || 9000);
     try {
       const r = await fetch(C.aiEndpoint, { method: "POST", headers: { "Content-Type": "application/json", ...(C.supabaseKey ? { apikey: C.supabaseKey, Authorization: "Bearer " + C.supabaseKey } : {}) }, signal: ctl.signal,
@@ -268,7 +297,7 @@
   async function ask(q) {
     history = [q, ...history.filter((x) => x !== q)].slice(0, 8); store.set("history", history); renderHistory();
     ans.classList.add("on");
-    ans.innerHTML = `<div class="note"><div class="who">${OWNER_FACE}</div><div><div class="name">${esc(S.branch || S.name)} 사장님</div><div class="typing"><i></i><i></i><i></i></div></div></div>`;
+    ans.innerHTML = `<div class="note"><div class="who">${OWNER_FACE}</div><div><div class="name">${AI_NAME}</div><div class="typing"><i></i><i></i><i></i></div></div></div>`;
     ans.scrollIntoView({ behavior: "smooth", block: "start" });
     const pet = activePet();
     const started = Date.now();
@@ -283,19 +312,17 @@
     const pet = activePet();
     ans.innerHTML = `
       <div class="note"><div class="who">${OWNER_FACE}</div><div>
-        <div class="name">${esc(S.branch || S.name)} 사장님</div>
+        <div class="name">${AI_NAME}</div>
         <p class="lead">${esc(r.lead)}</p>
         ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
       </div></div>
-      ${(r.look && r.look.length) || (r.home && r.home.length) || r.vet ? `<div class="care">
-        ${r.look && r.look.length ? `<div class="care-b"><h4>고를 때 볼 것</h4><ul>${r.look.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-        ${r.home && r.home.length ? `<div class="care-b"><h4>집에서 해주실 것</h4><ul>${r.home.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-        ${r.vet ? `<p class="care-vet"><b>병원 먼저</b>${esc(r.vet)}</p>` : ""}
+      ${r.items.length ? `<div class="picks-h">매장에서 바로 살 수 있어요</div><div class="picks">${r.items.map((x) => cardHTML(x.product, x.reason)).join("")}</div>` : ""}
+      ${r.home && r.home.length ? `<div class="care">
+        ${r.home && r.home.length ? `<div class="care-b"><h4>집에서 같이 해주세요</h4><ul>${r.home.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       </div>` : ""}
-      ${r.items.length ? `<div class="picks">${r.items.map((x) => cardHTML(x.product, x.reason)).join("")}</div>` : ""}
       <div class="answer-cta">
-        <p>더 자세한 건 사장님께 바로 물어보세요.</p>
-        <button class="btn btn-gold" type="button" id="sendRec">${I.msg} 사장님께 보내기</button>
+        <p>${r.items.length ? "담아두시면 매장에서 바로 챙겨드려요." : "이 고민에 맞는 상품, 매장에 있는지 바로 알려드릴게요."}</p>
+        <button class="btn btn-gold" type="button" id="sendRec">${I.msg} ${r.items.length ? "사장님께 보내기" : "매장 재고 물어보기"}</button>
         <a class="btn btn-line" href="tel:${phoneDigits}">전화로 물어보기</a>
         ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
       </div>`;
@@ -307,7 +334,7 @@
     const pet = activePet();
     const lines = [`[${S.name} ${sub ? "정기배송" : "상담"} 문의]`, `질문: ${r.q}`];
     if (pet) lines.push(`우리 아이: ${petLine(pet)}`);
-    if (r.items.length) { lines.push("", "추천받은 상품"); r.items.forEach((x) => lines.push(`- ${x.product.name} ${x.product.unit} (${won(x.product.price)})`)); }
+    if (r.items.length) { lines.push("", "추천받은 상품"); r.items.forEach((x) => lines.push(`- ${nu(x.product)} (${won(x.product.price)})`)); }
     lines.push("", sub ? "이 중에서 정기배송 받고 싶어요. 주기랑 가격 알려주세요." : "더 여쭤보고 싶어요.");
     return lines.join("\n");
   }
@@ -317,7 +344,7 @@
   const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
   function setPetType(v) {
     filt.pet = v; store.set("petType", v); document.body.dataset.mode = v;
-    const t = $("#stageTitle"); if (t) { t.innerHTML = "사료 바꿀까, 간식은 뭘 줄까<br>편하게 물어보세요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
+    const t = $("#stageTitle"); if (t) { t.innerHTML = TITLE; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
     $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     renderCats(); renderGrid(); renderFeatured();
   }

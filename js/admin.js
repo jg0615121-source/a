@@ -15,6 +15,11 @@
   const pinHash = () => sessionStorage.getItem("pm_admin_h") || "";
 
   const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
+  // 남은 수량으로 재고 상태 맞추기 (0 품절, 3개 이하 적음)
+  const stockOf = (q, cur) => (Number.isFinite(q) ? (q <= 0 ? "out" : q <= 3 ? "low" : "in") : cur || "in");
+  const qLabel = (p) => (Number.isFinite(p.qty) ? `${p.qty}개` : { in: "있음", low: "적음", out: "품절" }[p.stock]);
+  const guessCat = (n) => /모래/.test(n) ? "모래" : /패드|샴푸|물티슈|배변|탈취|칫솔|치약|이어|눈물/.test(n) ? "위생" : /영양|유산균|오메가|관절|보조/.test(n) ? "영양제" : /간식|츄르|져키|트릿|껌|육포|캔(?!.*사료)|파우치/.test(n) ? "간식" : /장난감|공|낚시|터널|스크래쳐/.test(n) ? "장난감" : /사료|키블|그레인|kg/i.test(n) ? "사료" : "용품";
+  const guessPet = (n) => /고양이|캣|cat|묘|츄르|모래|스크래쳐/i.test(n) ? ["cat"] : /강아지|독|dog|견|퍼피/i.test(n) ? ["dog"] : ["dog", "cat"];
   const CONCERNS = ["관절", "피부", "털", "소화", "배변", "체중", "치아", "눈물", "알러지", "스트레스", "입맛", "요로", "헤어볼", "면역", "산책"];
   const app = $("#app");
 
@@ -104,12 +109,12 @@
     const P = D.products; const low = P.filter((p) => p.stock !== "in");
     $("#panel").innerHTML = `
       <div class="stat"><div><b>${P.length}</b><span>전체 상품</span></div><div><b>${P.filter((p) => p.stock === "low").length}</b><span>몇 개 안 남음</span></div><div><b>${P.filter((p) => p.stock === "out").length}</b><span>품절</span></div><div><b>${P.filter((p) => p.sub).length}</b><span>정기배송 가능</span></div></div>
-      <div class="box"><h2>재고 빠르게 바꾸기</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">눌러서 있음 → 몇 개 안 남음 → 품절 순으로 바뀌어요.</p>
-        <table><thead><tr><th>상품</th><th class="hide">종류</th><th>재고</th></tr></thead><tbody>
-        ${[...low, ...P.filter((p) => p.stock === "in")].map((p) => `<tr><td>${esc(p.name)}</td><td class="hide">${esc(p.cat)}</td><td><button class="st ${p.stock}" data-id="${p.id}">${{ in: "있음", low: "몇 개 안 남음", out: "품절" }[p.stock]}</button></td></tr>`).join("")}
-        </tbody></table></div>
+      <div class="box"><h2>남은 개수 바꾸기</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">숫자를 바꾸면 손님 화면에 바로 'N개 남았어요'로 보여요. 0이면 품절.</p>
+        <table><thead><tr><th>상품</th><th class="hide">종류</th><th>남은 개수</th></tr></thead><tbody>
+        ${[...low, ...P.filter((p) => p.stock === "in")].map((p) => `<tr><td>${esc(p.name)}</td><td class="hide">${esc(p.cat)}</td><td><input class="qin" type="number" inputmode="numeric" min="0" data-id="${p.id}" value="${Number.isFinite(p.qty) ? p.qty : ""}" placeholder="${{ in: "있음", low: "적음", out: "품절" }[p.stock]}" style="width:84px"></td></tr>`).join("")}
+        </tbody></table>${P.length ? "" : '<p class="muted">상품 탭에서 상품을 넣으면 여기에 나와요.</p>'}</div>
       <div class="box"><h2>손님 문의는 어디로 오나요?</h2><p style="font-size:15px">상담 결과 보내기, 픽업 요청, 정기배송 문의는 모두 <b>${esc(D.store.phone)}</b> 문자로 와요. 문자에 손님이 고른 상품과 아이 정보가 정리돼서 들어오니 그대로 답장하시면 돼요.</p></div>`;
-    $$("[data-id]", $("#panel")).forEach((b) => (b.onclick = () => { const p = D.products.find((x) => x.id === b.dataset.id); p.stock = { in: "low", low: "out", out: "in" }[p.stock]; save(); today(); }));
+    $$(".qin", $("#panel")).forEach((b) => (b.onchange = () => { const p = D.products.find((x) => x.id === b.dataset.id); const v = b.value.trim(); p.qty = v === "" ? undefined : Math.max(0, parseInt(v, 10) || 0); p.stock = stockOf(p.qty, p.stock); save(); toast(`${p.name} ${qLabel(p)}`); }));
   }
 
   /* 손님 (우리 아이 등록 · 문의 기록) */
@@ -136,13 +141,33 @@
   function products() {
     const list = D.products.filter((p) => !pq || (p.name + p.cat + (p.tags || []).join("")).includes(pq));
     $("#panel").innerHTML = `
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><button class="btn btn-line btn-sm" id="bulkP">여러 개 한 번에 넣기</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
       <div class="box" style="padding:8px 12px"><table><thead><tr><th>상품</th><th class="hide">종류</th><th>가격</th><th class="hide">재고</th><th></th></tr></thead><tbody>
-      ${list.map((p) => `<tr><td><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.sub ? " · 정기배송" : ""}</span></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${{ in: "있음", low: "적음", out: "품절" }[p.stock]}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
-      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. ‘+ 상품 추가’로 하나씩 넣어주세요. 사진은 휴대폰으로 바로 찍어도 돼요.</div>'}</div>`;
+      ${list.map((p) => `<tr><td><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.popular ? " · 잘 나감" : ""}${p.sub ? " · 정기배송" : ""}</span></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${qLabel(p)}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
+      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. ‘여러 개 한 번에 넣기’에 상품명·가격·남은 개수를 한 줄씩 붙여넣으면 바로 등록돼요.</div>'}</div>`;
     $("#newP").onclick = () => editP();
+    $("#bulkP").onclick = bulkP;
     $("#pq").oninput = (e) => { pq = e.target.value.trim(); products(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
     $$("[data-e]").forEach((b) => (b.onclick = () => editP(D.products.find((p) => p.id === b.dataset.e))));
+  }
+  function bulkP() {
+    const s = openSheet(`<h3>여러 개 한 번에 넣기</h3><p class="sub-t">한 줄에 상품 하나. <b>상품명, 가격, 남은 개수</b> 순서로 쉼표나 탭으로 구분해요. 엑셀·포스기에서 복사해 붙여넣어도 돼요. 종류와 강아지·고양이는 이름을 보고 자동으로 나누고, 나중에 고칠 수 있어요.</p>
+      <form id="bF"><div class="field"><textarea name="t" rows="10" placeholder="로얄캐닌 미니 인도어 어덜트 3kg, 42000, 5&#10;오리젠 캣 앤 키튼 1.8kg, 39000, 2"></textarea></div>
+      <p class="muted" id="bPrev" style="font-size:13.5px"></p><button class="btn btn-ink btn-block">등록</button></form>`);
+    const parse = (t) => t.split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+      const c = l.split(/\t|,(?=\s*[\d-])|\s*\|\s*/).map((x) => x.trim());
+      const name = c[0]; const num = (x) => (x == null || x === "" ? undefined : parseInt(String(x).replace(/[^\d]/g, ""), 10));
+      const price = num(c[1]) || 0; const qty = num(c[2]);
+      const unit = (name.match(/\d+(?:\.\d+)?\s*(kg|g|ml|l|개입|매|p)\b/i) || [""])[0];
+      return name ? { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cat: guessCat(name), pet: guessPet(name), life: [], size: [], concerns: [], tags: [], price, unit, qty: Number.isFinite(qty) ? qty : undefined, stock: stockOf(qty), sub: false, featured: false, desc: "", note: "" } : null;
+    }).filter(Boolean);
+    const ta = $("textarea", s); ta.oninput = () => { const r = parse(ta.value); $("#bPrev", s).textContent = r.length ? `${r.length}개 등록 예정 · 예: ${r[0].name} / ${r[0].cat} / ${r[0].price.toLocaleString()}원 / ${Number.isFinite(r[0].qty) ? r[0].qty + "개" : "개수 없음"}` : ""; };
+    $("#bF", s).onsubmit = (e) => {
+      e.preventDefault(); const r = parse(ta.value); if (!r.length) { toast("붙여넣은 상품이 없어요"); return; }
+      // 같은 이름이 있으면 가격·개수만 갱신
+      r.forEach((n) => { const o = D.products.find((x) => x.name === n.name); if (o) { o.price = n.price || o.price; if (Number.isFinite(n.qty)) o.qty = n.qty; o.stock = stockOf(o.qty, o.stock); } else D.products.unshift(n); });
+      save(); closeSheet(); toast(`${r.length}개 넣었어요`); products();
+    };
   }
   function editP(p) {
     const isNew = !p; p = p || { id: "", name: "", cat: "사료", pet: ["dog"], life: [], size: [], concerns: [], tags: [], price: 0, unit: "", stock: "in", sub: false, featured: false, desc: "", note: "" };
@@ -162,9 +187,9 @@
         <div class="field"><label>사장님 한마디 (손님한테 그대로 보여요)</label><textarea name="note">${esc(p.note)}</textarea></div>
         <div class="field"><label>상품 사진</label><div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="thumb" style="${p.image ? `background-image:url('${esc(p.image)}')` : ""}"></div><div style="display:grid;gap:6px"><label class="btn btn-line btn-sm">사진 고르기 · 찍기<input type="file" id="pImg" accept="image/*" hidden></label>${p.image ? '<button type="button" class="btn btn-soft btn-sm" id="pImgDel">사진 빼기</button>' : ""}</div></div><input type="hidden" name="image" value="${esc(p.image || "")}"></div>
         ${p.cat === "사료" || isNew ? `<div class="grid2"><div class="field"><label>사료 칼로리 (kcal/kg, 급여량 계산용)</label><input name="kcal" type="number" value="${p.kcal || ""}"></div><div class="field"><label>한 봉 무게 (kg)</label><input name="bagKg" type="number" step="0.1" value="${p.bagKg || ""}"></div></div>` : ""}
-        <div class="grid3"><div class="field"><label>재고</label><select name="stock"><option value="in" ${p.stock === "in" ? "selected" : ""}>있음</option><option value="low" ${p.stock === "low" ? "selected" : ""}>몇 개 안 남음</option><option value="out" ${p.stock === "out" ? "selected" : ""}>품절</option></select></div>
+        <div class="grid3"><div class="field"><label>남은 개수</label><input name="qty" type="number" inputmode="numeric" min="0" value="${Number.isFinite(p.qty) ? p.qty : ""}" placeholder="비우면 '있음'"></div>
           <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="sub" ${p.sub ? "checked" : ""}>정기배송</label></div></div>
-          <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="featured" ${p.featured ? "checked" : ""}>사장님 추천</label></div></div></div>
+          <div class="field"><label>&nbsp;</label><div class="checks"><label><input type="checkbox" name="featured" ${p.featured ? "checked" : ""}>사장님 추천</label><label><input type="checkbox" name="popular" ${p.popular ? "checked" : ""}>잘 나가는 상품</label></div></div></div>
         <button class="btn btn-ink btn-block">저장</button>
         ${isNew ? "" : '<button type="button" class="btn btn-soft btn-block" id="delP">이 상품 삭제</button>'}
       </form>`);
@@ -180,9 +205,10 @@
         name: fd.get("name").trim(), cat: fd.get("cat"), price: +fd.get("price") || 0, unit: fd.get("unit").trim(),
         pet: fd.getAll("pet"), life: fd.getAll("life"), size: fd.getAll("size"), concerns: fd.getAll("concerns"),
         tags: fd.get("tags").split(",").map((x) => x.trim()).filter(Boolean), desc: fd.get("desc").trim(), note: fd.get("note").trim(),
-        image: fd.get("image").trim() || undefined, stock: fd.get("stock"), sub: !!fd.get("sub"), featured: !!fd.get("featured")
+        image: fd.get("image").trim() || undefined, qty: fd.get("qty") === "" ? undefined : Math.max(0, parseInt(fd.get("qty"), 10) || 0), sub: !!fd.get("sub"), featured: !!fd.get("featured"), popular: !!fd.get("popular")
       });
       if (fd.get("kcal") != null) { np.kcal = +fd.get("kcal") || undefined; np.bagKg = +fd.get("bagKg") || undefined; }
+      np.stock = stockOf(np.qty, np.qty === undefined && p.stock !== "out" ? p.stock : undefined);
       if (!np.pet.length) { toast("강아지·고양이 중 하나는 골라주세요"); return; }
       if (isNew) { np.id = "p" + Date.now().toString(36); D.products.unshift(np); } else D.products = D.products.map((x) => (x.id === p.id ? np : x));
       save(); closeSheet(); toast("저장했어요"); products();
