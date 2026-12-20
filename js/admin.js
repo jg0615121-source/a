@@ -73,6 +73,9 @@
   }
 
   /* ---------- 잠금 ---------- */
+  // 사장님 컴퓨터 바탕화면 바로가기: 주소 뒤 #k=(확인 번호 암호값)로 바로 들어옴. 서버로는 안 보내지는 부분이고, 들어온 뒤 주소에서 지운다
+  const autoK = (location.hash.match(/k=([0-9a-f]{64})/) || [])[1];
+  if (autoK) { if (DB.on) sessionStorage.setItem("pm_admin_h", autoK); history.replaceState(null, "", location.pathname + location.search); }
   function lock() {
     if (DB.on ? pinHash() : sessionStorage.getItem("pm_admin_ok") === "1") return main();
     app.innerHTML = `<div class="lock"><form id="lockF"><h1>사장님 페이지</h1><p class="muted">확인 번호를 입력해주세요</p>
