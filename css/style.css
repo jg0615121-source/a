@@ -388,3 +388,6 @@ body[data-mode="cat"] .pal.cat { transform: scale(1.3) translate(-30px, -30px); 
   .stories { grid-auto-columns: 70%; }
   .pet-switch button small { display: none; }
 }
+.pal figcaption { display: none; }
+.pal .ph:has(img) + figcaption { display: block; }
+.pal .ph:has(img) .ph-name { display: none; }
