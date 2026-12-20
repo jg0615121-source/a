@@ -393,3 +393,10 @@ body[data-mode="cat"] .pal.cat { transform: scale(1.3) translate(-30px, -30px); 
 .pal .ph:has(img) .ph-name { display: none; }
 .ph-name { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .ph-name small { font-family: var(--sans); font-size: 14px; font-weight: 700; opacity: .9; margin-top: 6px; }
+
+/* 코딱지 사진이 없으면 동그라미를 숨기고 인절미만 가운데 */
+.pal.cat:not(:has(img)) { display: none; }
+.duo:not(:has(.pal.cat img)) .pal.dog,
+body[data-mode="cat"] .duo:not(:has(.pal.cat img)) .pal.dog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 340px; height: 340px; }
+@media (max-width: 860px) { .duo:not(:has(.pal.cat img)) .pal.dog, body[data-mode="cat"] .duo:not(:has(.pal.cat img)) .pal.dog { width: 240px; height: 240px; } }
+@media (max-width: 520px) { .duo:not(:has(.pal.cat img)) .pal.dog, body[data-mode="cat"] .duo:not(:has(.pal.cat img)) .pal.dog { width: 210px; height: 210px; } }

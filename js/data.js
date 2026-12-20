@@ -18,7 +18,7 @@ window.PM_DATA = {
     staffed: "09:00 – 22:00 직원 상주 · 22:00 – 09:00 무인 셀프(출입 인증)",
     closed: "연중무휴",
     parking: "",
-    delivery: "충주 전 지역 24시 배달(서충주 포함) · 배달의민족·쿠팡이츠·전화·DM 주문",
+    delivery: "",
     instagram: "petmart_chungju",
     jeolmiPhoto: "images/jeolmi.jpg",
     mapQuery: "펫마트 충주용산점",
