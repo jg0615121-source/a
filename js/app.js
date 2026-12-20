@@ -313,6 +313,7 @@
   }
   $$("#petSwitch button").forEach((b) => (b.onclick = () => setPetType(b.dataset.v)));
   if (S.instagram && $("#mIg")) $("#mIg").href = "https://www.instagram.com/" + encodeURIComponent(S.instagram) + "/";
+  if (S.instagram && $("#mIgName")) $("#mIgName").textContent = "@" + S.instagram;
   function setCat(c) { filt.cat = c; renderCats(); renderGrid(); }
   function renderCats() {
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
@@ -453,7 +454,6 @@
     $("#stories").innerHTML = ns.map((n) => `<article class="story"><div class="sp" ${n.image ? `style="background-image:url('${esc(n.image)}')"` : ""}>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</div><div class="sb"><h3>${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body)}</p>` : ""}<time>${esc((n.date || "").replace(/-/g, ". "))}</time></div></article>`).join("");
     if ($("#ssHours")) $("#ssHours").textContent = S.hours.map((h) => (h.day === "매일" ? "" : h.day + " ") + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
     $("#infoList").innerHTML = `
-      <dt>매장</dt><dd><b>${esc(S.branch || S.name)}</b></dd>
       <dt>위치</dt><dd>${esc(S.address)}</dd>
       <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}<br><span class="muted">${esc(S.closed || "")}</span></dd>
       <dt>지금</dt><dd id="openNow"></dd>

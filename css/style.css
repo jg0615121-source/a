@@ -458,3 +458,33 @@ body[data-mode="cat"] .mcard.cat:has(img) { display: block; }
 .open-dot { color: var(--ink) !important; font-weight: 700; }
 /* 매장 정보 줄: 눈에 띄지 않게 */
 .store-strip .open-dot, .store-strip .ss-item { color: var(--ink-3) !important; font-weight: 500 !important; font-size: 13.5px; }
+
+/* 마스코트 카드: 사진은 왼쪽 글 높이에 맞춘 정사각, 이름과 인스타는 한 줄 */
+.mcard { width: min(100%, 340px); }
+.mphoto { aspect-ratio: 1 / 1 !important; border-radius: 24px; box-shadow: 0 24px 48px -28px rgba(80, 45, 10, .4); }
+.mphoto img { object-position: 50% 42% !important; }
+.mcap { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 4px 0 !important; }
+.mcap b { font-size: 24px !important; }
+.mig { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px 8px 10px; border-radius: 999px; background: #fff; border: 1px solid #e8e1d8; color: var(--ink); font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; transition: border-color .15s, box-shadow .15s; }
+.mig:hover { background: #fff; color: var(--ink); border-color: #d62976; box-shadow: 0 6px 16px -10px rgba(214, 41, 118, .6); }
+.ig-ico { width: 18px; height: 18px; flex: none; }
+@media (max-width: 960px) { .mcard { width: min(100%, 300px); } }
+@media (max-width: 520px) {
+  .mcard { width: 100%; }
+  .mphoto { aspect-ratio: 5 / 4 !important; border-radius: 20px; }
+  .mphoto img { object-position: 50% 48% !important; }
+  .mcap b { font-size: 21px !important; }
+}
+.ask-row { justify-content: flex-end; }
+@media (max-width: 520px) {
+  .mphoto { aspect-ratio: 3 / 2 !important; }
+  .mphoto img { object-position: 50% 55% !important; }
+  .mcap { margin-top: 10px !important; }
+}
+@media (max-width: 520px) { .mphoto { aspect-ratio: 4 / 3 !important; } .mphoto img { object-position: 50% 62% !important; } }
+/* 설명 문구를 뺀 뒤 빈 박스가 남지 않게 */
+.sub-copy { background: none; padding: 6px 2px; align-self: start; }
+.sub-copy h2 { font-size: clamp(28px, 3.6vw, 40px); }
+.visit-side { justify-content: center; }
+.visit-side .phone { margin-top: 14px; }
+@media (max-width: 760px) { .sub-copy { padding: 0 2px 4px; } }
