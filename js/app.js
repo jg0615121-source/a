@@ -16,6 +16,7 @@
   const S = DATA.store, P = DATA.products;
   const byId = (id) => P.find((p) => p.id === id);
   const phoneDigits = S.phone.replace(/\D/g, "");
+  const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm:" + t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   /* ---------- 아이콘 ---------- */
@@ -377,9 +378,9 @@
       <form id="stF"><div class="field"><label>사장님 확인 번호</label><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="사장님이 입력해요"></div>
       ${full ? "" : `<div class="field"><label>몇 개</label><select name="n"><option>1</option><option>2</option><option>3</option></select></div>`}
       <button class="btn btn-ink btn-block" type="submit">${full ? "선물 받고 새로 시작" : "찍기"}</button></form>`);
-    $("#stF", s).onsubmit = (e) => {
+    $("#stF", s).onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-      if (f.pin !== String(S.stampPin)) { toast("번호가 맞지 않아요"); return; }
+      if ((await sha(f.pin)) !== S.stampPinHash) { toast("번호가 맞지 않아요"); return; }
       stamps = full ? 0 : Math.min(goal, stamps + (+f.n || 1)); store.set("stamps", stamps); renderStamps(); closeSheet();
       toast(full ? "선물 챙겨드릴게요. 감사합니다" : stamps >= goal ? "다 모았어요! 다음엔 선물 받으세요" : `스탬프 ${stamps}개째예요`);
     };

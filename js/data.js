@@ -20,7 +20,8 @@ window.PM_DATA = {
     mapQuery: "펫마트 충주용산점",
     stampGoal: 10,
     stampReward: "간식 1봉 증정",
-    stampPin: "9822",
+    stampPinHash: "527d74ab23d82eb9664e3b6c5bf8edb8029cacb7fcba2cf0250042a49a883d56",
+    adminPinHash: "a05c17c717c572673883f7d563fdc8d0cdee25fbae79cf8879f37e94dc3a4ae0",
     subscriptionPerks: [
       "매달 정해진 날 문 앞까지 (충주 시내)",
       "정기배송 고객 사료 5% 할인",

@@ -6,6 +6,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
   const KEY = "pm_admin_data";
+  const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm:" + t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const clone = (o) => JSON.parse(JSON.stringify(o));
   let D = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || clone(window.PM_DATA); } catch { return clone(window.PM_DATA); } })();
   let dirty = !!localStorage.getItem(KEY) && JSON.stringify(D) !== JSON.stringify(window.PM_DATA);
@@ -26,7 +27,7 @@
     app.innerHTML = `<div class="lock"><form id="lockF"><h1>사장님 페이지</h1><p class="muted">확인 번호를 입력해주세요</p>
       <div class="field"><input name="pin" type="password" inputmode="numeric" autofocus placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:.3em"></div>
       <button class="btn btn-ink btn-block">들어가기</button><a href="index.html" class="muted" style="font-size:14px">손님 화면으로</a></form></div>`;
-    $("#lockF").onsubmit = (e) => { e.preventDefault(); const pin = e.target.pin.value; if (pin === String(D.store.adminPin || D.store.stampPin)) { sessionStorage.setItem("pm_admin_ok", "1"); main(); } else toast("번호가 맞지 않아요"); };
+    $("#lockF").onsubmit = async (e) => { e.preventDefault(); const pin = e.target.pin.value; if ((await sha(pin)) === window.PM_DATA.store.adminPinHash) { sessionStorage.setItem("pm_admin_ok", "1"); main(); } else toast("번호가 맞지 않아요"); };
   }
 
   /* ---------- 메인 ---------- */
@@ -145,13 +146,16 @@
       <div class="box"><h2>스탬프 · 확인 번호</h2><div class="grid3">
         <div class="field"><label>모으면 선물 (개)</label><input name="stampGoal" type="number" value="${S.stampGoal}"></div>
         <div class="field"><label>선물</label><input name="stampReward" value="${esc(S.stampReward)}"></div>
-        <div class="field"><label>스탬프 확인 번호</label><input name="stampPin" value="${esc(S.stampPin)}" inputmode="numeric"></div></div>
-        <div class="field" style="margin-top:12px;max-width:280px"><label>사장님 페이지 번호</label><input name="adminPin" value="${esc(S.adminPin || S.stampPin)}" inputmode="numeric"></div></div>
+        <div class="field"><label>새 스탬프 확인 번호 (바꿀 때만)</label><input name="stampPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
+        <div class="field" style="margin-top:12px;max-width:320px"><label>새 사장님 페이지 번호 (바꿀 때만, 6자리 이상)</label><input name="adminPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
       <button class="btn btn-ink">저장</button></form>`;
-    $("#sF").onsubmit = (e) => {
+    $("#sF").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+      if (f.adminPin && f.adminPin.length < 6) { toast("사장님 페이지 번호는 6자리 이상으로 해주세요"); return; }
+      if (f.stampPin) S.stampPinHash = await sha(f.stampPin);
+      if (f.adminPin) S.adminPinHash = await sha(f.adminPin);
       Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, closed: f.closed, parking: f.parking, delivery: f.delivery,
-        stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward, stampPin: f.stampPin, adminPin: f.adminPin,
+        stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward,
         subscriptionPerks: f.perks.split("\n").map((x) => x.trim()).filter(Boolean),
         hours: [{ day: "평일", time: f.h0 }, { day: "주말·공휴일", time: f.h1 }] });
       save(); toast("저장했어요");
