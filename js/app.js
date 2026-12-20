@@ -51,6 +51,13 @@
   }
 
   /* ---------- 바인딩 ---------- */
+  function mascots() {
+    [["jeolmi", ".pal.dog .ph"], ["ddakji", ".pal.cat .ph"]].forEach(([k, sel]) => {
+      const src = S[k + "Photo"], ph = $(sel); if (!src || !ph) return;
+      const old = $("img", ph); if (old) old.remove();
+      const im = new Image(); im.src = src; im.alt = k === "jeolmi" ? "절미" : "딱지"; ph.prepend(im);
+    });
+  }
   function bind() {
     $$("[data-bind]").forEach((el) => {
       const v = el.dataset.bind.split(".").reduce((o, k) => (o ? o[k] : ""), DATA);
@@ -480,7 +487,7 @@
   }
 
   /* ---------- 시작 ---------- */
-  bind(); renderStatic(); renderPets(); renderHistory(); setPetType(activePet() ? activePet().pet : filt.pet); syncCart();
+  bind(); mascots(); renderStatic(); renderPets(); renderHistory(); setPetType(activePet() ? activePet().pet : filt.pet); syncCart();
   fillFoods(); fillFeedFromPet(); renderStamps(); renderSubPicks(); effects(); birthdayCheck();
   const run = store.get("run", null);
   $("#rStart").value = (run && run.start) || new Date().toISOString().slice(0, 10);

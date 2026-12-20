@@ -157,6 +157,8 @@
         <div class="field"><label>사장님 번호 (문의가 오는 번호)</label><input name="phone" value="${esc(S.phone)}"></div></div>
         <div class="field" style="margin-top:12px"><label>주소</label><input name="address" value="${esc(S.address)}"></div>
         <div class="field" style="margin-top:12px"><label>지도 검색어 (네이버·카카오맵에서 매장이 바로 나오는 이름)</label><input name="mapQuery" value="${esc(S.mapQuery)}"></div></div>
+      <div class="box"><h2>절미 · 딱지 사진 (첫 화면 동그라미)</h2><p class="muted" style="font-size:14px;margin:-6px 0 12px">휴대폰으로 바로 찍어도 돼요. 얼굴이 가운데 오게 찍으면 예쁘게 나와요.</p>
+        <div class="grid2">${["jeolmi", "ddakji"].map((k) => `<div style="display:flex;gap:12px;align-items:center"><div class="thumb" id="t_${k}" style="border-radius:50%;${S[k + "Photo"] ? `background-image:url('${S[k + "Photo"]}')` : ""}"></div><div><b>${k === "jeolmi" ? "절미" : "딱지"}</b><br><label class="btn btn-line btn-sm" style="margin-top:6px">사진 고르기 · 찍기<input type="file" accept="image/*" data-k="${k}" class="mascot" hidden></label></div></div>`).join("")}</div></div>
       <div class="box"><h2>영업시간</h2><div class="grid2">
         <div class="field"><label>영업시간 (매일 같으면 여기만)</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="09:00 – 22:00"></div>
         <div class="field"><label>주말·공휴일이 다르면</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="비워두면 매일 같음"></div></div>
@@ -168,6 +170,7 @@
         <div class="field"><label>새 스탬프 확인 번호 (바꿀 때만)</label><input name="stampPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
         <div class="field" style="margin-top:12px;max-width:320px"><label>새 사장님 페이지 번호 (바꿀 때만, 6자리 이상)</label><input name="adminPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="그대로 두려면 비워두세요"></div></div>
       <button class="btn btn-ink">저장</button></form>`;
+    $$(".mascot").forEach((inp) => (inp.onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const k = inp.dataset.k; S[k + "Photo"] = await shrink(f, 640, 640); $("#t_" + k).style.backgroundImage = `url('${S[k + "Photo"]}')`; save(); toast("사진을 넣었어요"); }));
     $("#sF").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
       if (f.adminPin && f.adminPin.length < 6) { toast("사장님 페이지 번호는 6자리 이상으로 해주세요"); return; }
