@@ -227,7 +227,7 @@
   function toggleCart(id) {
     if (cart[id]) { delete cart[id]; toast("픽업 목록에서 뺐어요"); }
     else { cart[id] = 1; toast("픽업 목록에 담았어요"); }
-    syncCart();
+    syncCart(); setTimeout(() => reveal(), 300);
   }
   function cartSheet() {
     const ids = Object.keys(cart).filter(byId);
@@ -487,14 +487,46 @@
     openSms(body.join("\n"), "subscribe");
   };
 
+
+  /* ---------- 매장 이야기 ---------- */
+  const NTAG = { new: "새로 들어왔어요", restock: "다시 들어왔어요", sale: "이번 주 행사", daily: "인절미 일상", notice: "매장 알림" };
+  const md = (d) => { const m = String(d || "").match(/\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}. ${+m[2]}` : ""; };
+  function liveStories() {
+    const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    return (DATA.notices || []).filter((n) => n && (n.title || n.image) && (!n.until || n.until >= t))
+      .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.date || "").localeCompare(String(a.date || "")));
+  }
+  function storyImg(n) { const ps = (n.products || []).map(byId).filter(Boolean); return n.image || (ps.find((p) => p.image) || {}).image || ""; }
+  function imgTag(src, alt) { return String(src).startsWith("db:") ? `<img data-db="${esc(src.slice(3))}" alt="${esc(alt)}">` : `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`; }
+  function renderStories() {
+    const ns = liveStories(); const box = $("#stories"); if (!box) return;
+    $("#stories-sec").hidden = false;
+    const ig = S.instagram ? "https://www.instagram.com/" + encodeURIComponent(S.instagram) + "/" : "";
+    if (!ns.length) {
+      box.className = "stories empty-st";
+      box.innerHTML = `<a class="story-empty" ${ig ? `href="${ig}" target="_blank" rel="noopener"` : ""}><img src="${esc(S.jeolmiPhoto || "images/jeolmi.jpg")}" alt=""><div><b>새로 들어온 상품, 이번 주 행사가 여기에 올라와요</b>${ig ? `<span>지금은 인스타 @${esc(S.instagram)}에서 먼저 보실 수 있어요</span>` : ""}</div></a>`;
+      return;
+    }
+    box.className = "stories";
+    box.innerHTML = ns.map((n, i) => { const im = storyImg(n); const tag = n.tag || NTAG[n.type] || "";
+      return `<button type="button" class="story ${n.type || ""}" data-i="${i}"><div class="sp">${im ? imgTag(im, n.title || "") : `<span class="sp-ph">${esc(tag)}</span>`}${tag ? `<span class="tag">${esc(tag)}</span>` : ""}${n.pin ? '<span class="pin">고정</span>' : ""}</div><div class="sb"><h3>${esc(n.title || tag)}</h3>${n.body ? `<p>${esc(n.body)}</p>` : ""}<time>${n.until ? `${md(n.until)}까지` : md(n.date)}</time></div></button>`; }).join("");
+    $$(".story", box).forEach((b) => (b.onclick = () => openStory(ns[+b.dataset.i])));
+  }
+  function openStory(n) {
+    const ps = (n.products || []).map(byId).filter(Boolean); const im = n.image || ""; const tag = n.tag || NTAG[n.type] || "";
+    const s = openSheet(`${im ? `<div class="story-big">${imgTag(im, n.title || "")}</div>` : ""}
+      <span class="story-tag">${esc(tag)}</span><h3>${esc(n.title || tag)}</h3>
+      ${n.body ? `<p class="story-body">${esc(n.body)}</p>` : ""}
+      <p class="muted" style="font-size:13.5px;margin-top:6px">${md(n.date)}${n.until ? ` · ${md(n.until)}까지` : ""}</p>
+      ${ps.length ? `<div class="picks-h">이 소식의 상품</div><div class="picks">${ps.map((p) => cardHTML(p)).join("")}</div>` : ""}`);
+    wireCards(s);
+  }
   /* ---------- 소식 · 매장 ---------- */
   function renderStatic() {
     $("#perks").innerHTML = (S.subscriptionPerks || []).map((x) => `<li>${esc(x)}</li>`).join("");
     $("#newsList").innerHTML = (DATA.notices || []).map((n) => `<article><span class="tag">${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><time>${esc((n.date || "").replace(/-/g, ". "))}</time></article>`).join("");
     $("#news").hidden = true;
-    const ns = (DATA.notices || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    $("#stories-sec").hidden = !ns.length;
-    $("#stories").innerHTML = ns.map((n) => `<article class="story"><div class="sp" ${n.image ? `style="background-image:url('${esc(n.image)}')"` : ""}>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</div><div class="sb"><h3>${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body)}</p>` : ""}<time>${esc((n.date || "").replace(/-/g, ". "))}</time></div></article>`).join("");
+    renderStories();
     if ($("#ssHours")) $("#ssHours").textContent = S.hours.map((h) => (h.day === "매일" ? "" : h.day + " ") + h.time).join(" · ") + (S.closed ? " · " + S.closed : "");
     $("#infoList").innerHTML = `
       <dt>위치</dt><dd>${esc(S.address)}</dd>
@@ -547,6 +579,26 @@
   }
 
   /* ---------- 시작 ---------- */
+  /* ---------- 스크롤 효과: 섹션·카드가 아래에서 부드럽게 올라옴, 위 메뉴는 내려가면 반투명 ---------- */
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const topBar = document.getElementById("top");
+  const onTop = () => topBar && topBar.classList.toggle("scrolled", scrollY > 8);
+  addEventListener("scroll", onTop, { passive: true }); onTop();
+  const rvIO = !calm && "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; const el = e.target; rvIO.unobserve(el);
+    const sib = el.parentElement ? [...el.parentElement.children].filter((x) => x.classList.contains("rv")) : [];
+    el.style.transitionDelay = Math.min(sib.indexOf(el), 5) * 60 + "ms"; el.classList.add("in");
+  }), { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
+  function reveal(root) {
+    if (!rvIO) return;
+    $$(".block .sec-head, .card, .story, .story-empty, .pet-card, .tool, .visit-card", root || document).forEach((el) => {
+      if (el.dataset.rv) return; el.dataset.rv = 1;
+      if (el.getBoundingClientRect().top < innerHeight * 0.9) return; // 처음 화면에 보이는 건 그대로
+      el.classList.add("rv"); rvIO.observe(el);
+    });
+  }
+  if (rvIO) new MutationObserver(() => { clearTimeout(reveal.t); reveal.t = setTimeout(() => reveal(), 60); }).observe(document.body, { childList: true, subtree: true });
+
   bind(); mascots(); renderStatic(); renderPets(); renderHistory(); setPetType(activePet() ? activePet().pet : filt.pet); syncCart();
   fillFoods(); fillFeedFromPet(); renderStamps(); renderSubPicks(); effects(); birthdayCheck();
   const run = store.get("run", null);
