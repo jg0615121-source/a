@@ -453,9 +453,11 @@
       <dt>위치</dt><dd>${esc(S.address)}</dd>
       <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}<br><span class="muted">${esc(S.closed || "")}</span></dd>
       <dt>지금</dt><dd id="openNow"></dd>
+      ${S.staffed ? `<dt>운영</dt><dd>${esc(S.staffed)}</dd>` : ""}
       ${S.parking ? `<dt>주차</dt><dd>${esc(S.parking)}</dd>` : ""}
-      ${S.delivery ? `<dt>배송</dt><dd>${esc(S.delivery)}</dd>` : ""}
-      <dt>전화</dt><dd><b>${esc(S.phone)}</b></dd>`;
+      ${S.delivery ? `<dt>배달</dt><dd>${esc(S.delivery)}</dd>` : ""}
+      <dt>전화</dt><dd><b>${esc(S.phone)}</b>${S.phone2 ? `<br>매장 <b>${esc(S.phone2)}</b>` : ""}</dd>
+      ${S.instagram ? `<dt>인스타</dt><dd><a href="https://www.instagram.com/${encodeURIComponent(S.instagram)}/" target="_blank" rel="noopener">@${esc(S.instagram)}</a></dd>` : ""}`;
     if ($("#scRows")) $("#scRows").innerHTML = `<div><dt>영업</dt><dd>${S.hours.map((h) => esc(h.day + " " + h.time)).join(" · ")}${S.closed ? " · " + esc(S.closed) : ""}</dd></div><div><dt>위치</dt><dd>${esc(S.address)}</dd></div><div><dt>전화</dt><dd>${esc(S.phone)}</dd></div>`;
     $("#naverMap2").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
@@ -465,11 +467,21 @@
   function openNow() {
     const now = new Date(); const wk = now.getDay() === 0 || now.getDay() === 6;
     const h = S.hours[wk && S.hours[1] ? 1 : 0]; const m = (h.time || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
-    const el = $("#openNow"); if (!m || !el) return;
+    const el = $("#openNow"), d = $("#openDot");
+    if (!m && /24/.test(h.time || "")) {
+      const sm = (S.staffed || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
+      const cur = now.getHours() * 60 + now.getMinutes();
+      const staff = sm ? cur >= +sm[1] * 60 + +sm[2] && cur < +sm[3] * 60 + +sm[4] : null;
+      const sub = staff === null ? "" : staff ? " · 지금 직원 있어요" : " · 지금은 무인 셀프";
+      if (el) el.innerHTML = `<b style="color:var(--ok)">24시간 영업 중</b>${sub}`;
+      if (d) { d.textContent = "24시간 영업 중" + sub; d.style.color = "var(--ok)"; }
+      return;
+    }
+    if (!m || !el) return;
     const cur = now.getHours() * 60 + now.getMinutes(), o = +m[1] * 60 + +m[2], c = +m[3] * 60 + +m[4];
     const open = cur >= o && cur < c;
     el.innerHTML = open ? `<b style="color:var(--ok)">영업 중</b> · ${m[3]}:${m[4]}까지` : `<b style="color:var(--red)">영업 시간 아님</b> · 문자는 언제든 남겨주세요`;
-    const d = $("#openDot"); d.textContent = open ? `영업 중 · ${m[3]}:${m[4]}까지` : `오늘 ${m[1]}:${m[2]} 오픈`; d.style.color = open ? "var(--ok)" : "var(--red)";
+    d.textContent = open ? `영업 중 · ${m[3]}:${m[4]}까지` : `오늘 ${m[1]}:${m[2]} 오픈`; d.style.color = open ? "var(--ok)" : "var(--red)";
   }
 
   /* ---------- 스크롤 효과 ---------- */

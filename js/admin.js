@@ -162,7 +162,7 @@
       <div class="box"><h2>영업시간</h2><div class="grid2">
         <div class="field"><label>영업시간 (매일 같으면 여기만)</label><input name="h0" value="${esc(S.hours[0] && S.hours[0].time)}" placeholder="09:00 – 22:00"></div>
         <div class="field"><label>주말·공휴일이 다르면</label><input name="h1" value="${esc(S.hours[1] && S.hours[1].time)}" placeholder="비워두면 매일 같음"></div></div>
-        <div class="grid3" style="margin-top:12px"><div class="field"><label>휴무</label><input name="closed" value="${esc(S.closed)}"></div><div class="field"><label>주차</label><input name="parking" value="${esc(S.parking)}"></div><div class="field"><label>배송 안내</label><input name="delivery" value="${esc(S.delivery)}"></div></div></div>
+        <div class="grid3" style="margin-top:12px"><div class="field"><label>운영 방식 (선택)</label><input name="staffed" value="${esc(S.staffed)}"></div><div class="field"><label>휴무</label><input name="closed" value="${esc(S.closed)}"></div><div class="field"><label>주차</label><input name="parking" value="${esc(S.parking)}"></div><div class="field"><label>배송 안내</label><input name="delivery" value="${esc(S.delivery)}"></div></div></div>
       <div class="box"><h2>정기배송 혜택 (한 줄에 하나)</h2><div class="field"><textarea name="perks" style="min-height:120px">${esc((S.subscriptionPerks || []).join("\n"))}</textarea></div></div>
       <div class="box"><h2>스탬프 · 확인 번호</h2><div class="grid3">
         <div class="field"><label>모으면 선물 (개)</label><input name="stampGoal" type="number" value="${S.stampGoal}"></div>
@@ -176,7 +176,7 @@
       if (f.adminPin && f.adminPin.length < 6) { toast("사장님 페이지 번호는 6자리 이상으로 해주세요"); return; }
       if (f.stampPin) S.stampPinHash = await sha(f.stampPin);
       if (f.adminPin) S.adminPinHash = await sha(f.adminPin);
-      Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, closed: f.closed, parking: f.parking, delivery: f.delivery,
+      Object.assign(S, { name: f.name, phone: f.phone, address: f.address, mapQuery: f.mapQuery, staffed: f.staffed, closed: f.closed, parking: f.parking, delivery: f.delivery,
         stampGoal: Math.max(3, Math.min(20, +f.stampGoal || 10)), stampReward: f.stampReward,
         subscriptionPerks: f.perks.split("\n").map((x) => x.trim()).filter(Boolean),
         hours: f.h1 ? [{ day: "평일", time: f.h0 }, { day: "주말·공휴일", time: f.h1 }] : [{ day: "매일", time: f.h0 }] });

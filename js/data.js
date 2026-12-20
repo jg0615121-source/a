@@ -10,13 +10,17 @@ window.PM_DATA = {
     branch: "펫마트 충주용산점",
     brand: "절미와 딱지",
     phone: "010-3654-9822",
+    phone2: "043-851-1550",
     address: "충북 충주시 형설로 · 충주여고 사거리",
     hours: [
-      { day: "매일", time: "09:00 – 22:00" }
+      { day: "매일", time: "24시간" }
     ],
+    staffed: "09:00 – 22:00 직원 상주 · 22:00 – 09:00 무인 셀프(출입 인증)",
     closed: "연중무휴",
     parking: "",
-    delivery: "",
+    delivery: "충주 전 지역 24시 배달(서충주 포함) · 배달의민족·쿠팡이츠·전화·DM 주문",
+    instagram: "petmart_chungju",
+    jeolmiPhoto: "images/jeolmi.jpg",
     mapQuery: "펫마트 충주용산점",
     stampGoal: 10,
     stampReward: "",
