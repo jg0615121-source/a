@@ -625,3 +625,9 @@ img[data-db].in{opacity:1}
 .card-visual img,.detail-visual img{object-fit:contain;background:#fff}
 
 .thumb.sm{width:44px;height:44px;border-radius:10px;flex:none;background:#fff center/contain no-repeat;border:1px solid #eee;display:inline-block}
+
+.scrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eee}
+.scrow .ck{padding-top:10px}
+.scrow .scf{flex:1;display:grid;gap:6px;min-width:0}
+.scrow .scg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.scrow input,.scrow select{width:100%;min-width:0}

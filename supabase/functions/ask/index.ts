@@ -34,6 +34,7 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
+  if (body?.mode === "scan") return scan(body, key);
   const query = String(body?.query || "").slice(0, 500).trim();
   if (!query) return out({ error: "query required" }, 400);
   const catalog = Array.isArray(body?.catalog) ? body.catalog.slice(0, 300) : [];
@@ -75,3 +76,49 @@ Deno.serve(async (req) => {
   }
   return out({ error: "no model" }, 502);
 });
+
+// 사장님 전용: 상품·진열대 사진에서 상품 이름 읽기
+const SCAN = `너는 반려동물 용품점 상품 등록을 돕는다. 사진에 보이는 반려동물 상품을 읽어 목록으로 만든다.
+- 포장에 적힌 글자를 그대로 읽는다. 브랜드 + 제품명 + 용량 순으로 한 줄 이름을 만든다(예: "로얄캐닌 미니 인도어 어덜트 3kg").
+- 글자가 안 보이거나 확실하지 않은 상품은 넣지 않는다. 지어내지 않는다.
+- 가격표가 보이면 price(원, 숫자)를 넣고, 안 보이면 null.
+- 같은 상품이 여러 개 보이면 한 번만 넣고 count에 보이는 개수를 넣는다.
+- cat은 사료, 간식, 영양제, 모래, 위생, 장난감, 용품 중 하나. pet은 "dog", "cat" 중 해당하는 것 배열.
+JSON으로만 답한다: {"items":[{"name":"","unit":"","cat":"","pet":["dog"],"price":null,"count":1}]}`;
+
+async function scan(body: any, key: string) {
+  const url = Deno.env.get("SUPABASE_URL"), srk = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const pin = String(body?.pin_hash || "");
+  if (!url || !srk || !pin) return out({ error: "auth" }, 401);
+  const ok = await fetch(url + "/rest/v1/rpc/admin_check", { method: "POST", headers: { apikey: srk, Authorization: "Bearer " + srk, "Content-Type": "application/json" }, body: JSON.stringify({ pin_hash: pin }) }).then((r) => r.json()).catch(() => false);
+  if (ok !== true) return out({ error: "auth" }, 401);
+  const m = String(body?.image || "").match(/^data:(image\/[a-z]+);base64,(.+)$/);
+  if (!m || m[2].length > 4_000_000) return out({ error: "image" }, 400);
+  const models = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean) as string[];
+  for (const model of models) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SCAN }] },
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType: m[1], data: m[2] } }, { text: "이 사진의 상품을 목록으로 만들어줘." }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 4096 },
+        }),
+      });
+      if (r.status === 404) continue;
+      if (!r.ok) return out({ error: "upstream " + r.status }, 502);
+      const data = await r.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "{}";
+      const o = JSON.parse(text);
+      const CATS = ["사료", "간식", "영양제", "모래", "위생", "장난감", "용품"];
+      const items = (Array.isArray(o.items) ? o.items : []).slice(0, 40).map((x: any) => ({
+        name: String(x.name || "").slice(0, 80).trim(), unit: String(x.unit || "").slice(0, 20),
+        cat: CATS.includes(x.cat) ? x.cat : "용품", pet: (Array.isArray(x.pet) ? x.pet : []).filter((v: any) => v === "dog" || v === "cat"),
+        price: Number.isFinite(+x.price) && +x.price > 0 ? Math.round(+x.price) : null, count: Number.isFinite(+x.count) && +x.count > 0 ? Math.round(+x.count) : 1,
+      })).filter((x: any) => x.name);
+      return out({ items, model });
+    } catch { return out({ error: "failed" }, 502); }
+  }
+  return out({ error: "no model" }, 502);
+}

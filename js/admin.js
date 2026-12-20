@@ -141,12 +141,13 @@
   function products() {
     const list = D.products.filter((p) => !pq || (p.name + p.cat + (p.tags || []).join("")).includes(pq));
     $("#panel").innerHTML = `
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="btn btn-ink btn-sm" style="background:var(--brand,#ff7a00);border-color:transparent">엑셀·CSV 올리기<input type="file" id="xlsIn" accept=".xlsx,.xls,.csv,.txt" hidden></label><label class="btn btn-line btn-sm">사진 한꺼번에 넣기<input type="file" id="photosIn" accept="image/*" multiple hidden></label><button class="btn btn-line btn-sm" id="bulkP">붙여넣기</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="btn btn-ink btn-sm" style="background:var(--brand,#ff7a00);border-color:transparent">사진 찍어서 등록<input type="file" id="scanIn" accept="image/*" multiple hidden></label><label class="btn btn-line btn-sm">엑셀·CSV 올리기<input type="file" id="xlsIn" accept=".xlsx,.xls,.csv,.txt" hidden></label><label class="btn btn-line btn-sm">사진 한꺼번에 넣기<input type="file" id="photosIn" accept="image/*" multiple hidden></label><button class="btn btn-line btn-sm" id="bulkP">붙여넣기</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
       <div class="box" style="padding:8px 12px"><table><thead><tr><th>상품</th><th class="hide">종류</th><th>가격</th><th class="hide">재고</th><th></th></tr></thead><tbody>
       ${list.map((p) => `<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="thumb sm" style="${p.image ? `background-image:url('${esc(p.image)}')` : ""}"></span><div><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.popular ? " · 잘 나감" : ""}${p.sub ? " · 정기배송" : ""}${p.image ? "" : " · 사진 없음"}</span></div></div></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${qLabel(p)}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
-      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. 포스기·엑셀에서 뽑은 상품 파일을 ‘엑셀·CSV 올리기’로 올리면 바로 손님 화면에 나와요. 사진은 ‘사진 한꺼번에 넣기’로 여러 장 고르면 파일 이름을 보고 상품에 자동으로 붙어요.</div>'}</div>`;
+      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. ‘사진 찍어서 등록’으로 상품이나 진열대를 찍으면 상품 이름·용량·종류를 읽어서 목록을 만들어드려요. 가격과 남은 개수만 적고 등록하면 바로 손님 화면에 나와요. 포스기·엑셀 파일이 있으면 ‘엑셀·CSV 올리기’로 올리면 바로 손님 화면에 나와요. 사진은 ‘사진 한꺼번에 넣기’로 여러 장 고르면 파일 이름을 보고 상품에 자동으로 붙어요.</div>'}</div>`;
     $("#newP").onclick = () => editP();
     $("#bulkP").onclick = bulkP;
+    $("#scanIn").onchange = (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) scanPhotos(fs); };
     $("#xlsIn").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); };
     $("#photosIn").onchange = (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) importPhotos(fs); };
     $("#pq").oninput = (e) => { pq = e.target.value.trim(); products(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
@@ -208,6 +209,45 @@
       <form id="mF" class="stack">${miss.map((m, i) => `<div style="display:flex;gap:10px;align-items:center"><span class="thumb sm" style="background-image:url('${m.url}')"></span><select name="m${i}" style="flex:1"><option value="">고르기</option>${opts}</select></div>`).join("")}
       <button class="btn btn-ink btn-block">붙이기</button></form>`);
     $("#mF", s).onsubmit = (e) => { e.preventDefault(); const fd = new FormData(e.target); miss.forEach((m, i) => { const id = fd.get("m" + i); const p = id && D.products.find((x) => x.id === id); if (p) p.image = m.url; }); save(); closeSheet(); products(); toast("사진을 붙였어요"); };
+  }
+  // 사진 찍어서 등록: 사진 속 상품을 Gemini가 읽어 목록으로
+  function scaleDown(file, max = 1280) {
+    return new Promise((res, rej) => { const img = new Image(); img.onload = () => { const r = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", 0.82)); URL.revokeObjectURL(img.src); }; img.onerror = rej; img.src = URL.createObjectURL(file); });
+  }
+  async function scanPhotos(files) {
+    const C = window.PM_CONFIG || {};
+    const s = openSheet(`<h3>사진 읽는 중</h3><p class="sub-t" id="scSt">사진 ${files.length}장에서 상품을 찾고 있어요…</p>`);
+    const found = []; let fail = 0;
+    for (let i = 0; i < files.length; i++) {
+      $("#scSt", s).textContent = `사진 ${i + 1}/${files.length} 읽는 중… 지금까지 ${found.length}개 찾았어요`;
+      try {
+        const image = await scaleDown(files[i]);
+        const r = await fetch(C.aiEndpoint, { method: "POST", headers: { "Content-Type": "application/json", apikey: C.supabaseKey, Authorization: "Bearer " + C.supabaseKey }, body: JSON.stringify({ mode: "scan", pin_hash: pinHash(), image }) });
+        const j = await r.json();
+        if (!r.ok) { fail++; continue; }
+        const items = j.items || [];
+        const photo = items.length === 1 ? await shrinkFit(files[i]) : "";
+        items.forEach((x) => { if (!found.some((f) => f.name === x.name)) found.push(Object.assign(x, { photo })); });
+      } catch { fail++; }
+    }
+    if (!found.length) { $("#scSt", s).textContent = fail ? "사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해주세요." : "상품 이름을 못 읽었어요. 포장 글자가 잘 보이게 가까이서 다시 찍어주세요."; return; }
+    const sel = (v) => `<select name="c">${CATS.map((c) => `<option ${c === v ? "selected" : ""}>${c}</option>`).join("")}</select>`;
+    s.innerHTML = `<button class="x" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <h3>${found.length}개 찾았어요</h3><p class="sub-t">이름이 맞는지 보고 가격과 남은 개수를 적어주세요. 빼고 싶은 건 체크를 끄면 돼요.</p>
+      <form id="scF" class="stack">${found.map((x, i) => `<div class="scrow" data-i="${i}"><label class="ck"><input type="checkbox" name="on" checked></label>${x.photo ? `<span class="thumb sm" style="background-image:url('${x.photo}')"></span>` : ""}<div class="scf"><input name="n" value="${esc(x.name)}"><div class="scg">${sel(x.cat)}<input name="p" type="number" inputmode="numeric" placeholder="가격" value="${x.price || ""}"><input name="q" type="number" inputmode="numeric" placeholder="남은 개수"></div></div></div>`).join("")}
+      <button class="btn btn-ink btn-block">${found.length}개 등록</button></form>`;
+    $(".x", s).onclick = closeSheet;
+    $("#scF", s).onsubmit = (e) => {
+      e.preventDefault(); const r = [];
+      s.querySelectorAll(".scrow").forEach((row) => {
+        if (!row.querySelector('[name="on"]').checked) return; const x = found[+row.dataset.i];
+        const name = row.querySelector('[name="n"]').value.trim(); if (!name) return;
+        const p = newP(name, toNum(row.querySelector('[name="p"]').value), toNum(row.querySelector('[name="q"]').value), { cat: row.querySelector('[name="c"]').value });
+        if (x.pet && x.pet.length) p.pet = x.pet; if (x.unit && !p.unit) p.unit = x.unit; if (x.photo) p.image = x.photo; r.push(p);
+      });
+      if (!r.length) { toast("등록할 상품을 골라주세요"); return; }
+      const k = mergeProducts(r); closeSheet(); toast(`새로 ${k.added}개, 바뀐 것 ${k.updated}개 · 손님 화면에 바로 나와요`);
+    };
   }
   // 상품 사진은 자르지 않고 흰 바탕에 맞춰 넣기
   function shrinkFit(file, W = 560, H = 560) {
