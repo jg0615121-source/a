@@ -257,7 +257,8 @@
       const j = await r.json();
       const items = (j.picks || []).map((x) => ({ product: byId(x.id), reason: x.reason })).filter((x) => x.product);
       if (!j.lead) return null;
-      return { lead: j.lead, tip: j.tip || "", items, parsed: PMEngine.parse(q, pet), source: "ai" };
+      const arr = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean).slice(0, 3) : []);
+      return { lead: j.lead, tip: j.tip || "", items, look: arr(j.look), home: arr(j.home), vet: j.vet || "", parsed: PMEngine.parse(q, pet), source: "ai" };
     } catch { return null; } finally { clearTimeout(t); }
   }
 
@@ -283,9 +284,14 @@
         <p class="lead">${esc(r.lead)}</p>
         ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
       </div></div>
+      ${(r.look && r.look.length) || (r.home && r.home.length) || r.vet ? `<div class="care">
+        ${r.look && r.look.length ? `<div class="care-b"><h4>고를 때 볼 것</h4><ul>${r.look.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${r.home && r.home.length ? `<div class="care-b"><h4>집에서 해주실 것</h4><ul>${r.home.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${r.vet ? `<p class="care-vet"><b>병원 먼저</b>${esc(r.vet)}</p>` : ""}
+      </div>` : ""}
       ${r.items.length ? `<div class="picks">${r.items.map((x) => cardHTML(x.product, x.reason)).join("")}</div>` : ""}
       <div class="answer-cta">
-        <p>이대로 사장님께 보내두시면 확인하고 답장 드려요.<small>${pet ? esc(pet.name) + " 정보도 같이 보내져요 · " : ""}문자 앱이 열려요</small></p>
+        <p>더 자세한 건 사장님께 바로 물어보세요.</p>
         <button class="btn btn-gold" type="button" id="sendRec">${I.msg} 사장님께 보내기</button>
         <a class="btn btn-line" href="tel:${phoneDigits}">전화로 물어보기</a>
         ${r.items.some((x) => x.product.sub) ? '<button class="btn btn-line" type="button" id="subRec">정기배송 문의</button>' : ""}
@@ -308,7 +314,7 @@
   const filt = { pet: store.get("petType", "dog"), cat: "all", q: "" };
   function setPetType(v) {
     filt.pet = v; store.set("petType", v); document.body.dataset.mode = v;
-    const t = $("#stageTitle"); if (t) { t.innerHTML = "뭐가 맞을지 모르겠으면<br>물어보세요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
+    const t = $("#stageTitle"); if (t) { t.innerHTML = "고민만 적어주세요<br>맞는 건 저희가 고를게요"; $("#askInput").placeholder = v === "cat" ? "고양이 나이랑 고민을 적어주세요" : "강아지 나이랑 고민을 적어주세요"; }
     $$("#petSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     renderCats(); renderGrid(); renderFeatured();
   }
@@ -320,7 +326,7 @@
     const cats = CATS.filter((c) => filt.pet === "dog" ? c !== "모래" : true);
     if ($("#catGrid")) $("#catGrid").innerHTML = cats.map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}"><span class="ic">${glyph(c).replace('class="glyph"', "")}</span>${c}</button>`).join("") + `<button type="button" data-v="all" class="${filt.cat === "all" ? "on" : ""}"><span class="ic">${glyph("전체")}</span>전체</button>`;
     $$("#catGrid button").forEach((b) => (b.onclick = () => { setCat(b.dataset.v); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); }));
-    $("#catSeg").innerHTML = ["all", ...cats].map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}">${c === "all" ? "전체" : c}</button>`).join("");
+    if ($("#catSeg")) $("#catSeg").innerHTML = ["all", ...cats].map((c) => `<button type="button" data-v="${c}" class="${filt.cat === c ? "on" : ""}">${c === "all" ? "전체" : c}</button>`).join("");
     $$("#catSeg button").forEach((b) => (b.onclick = () => setCat(b.dataset.v)));
   }
   function renderFeatured() {
@@ -457,18 +463,17 @@
     $("#infoList").innerHTML = `
       <dt>위치</dt><dd>${esc(S.address)}</dd>
       <dt>영업시간</dt><dd>${S.hours.map((h) => `${esc(h.day)} <b>${esc(h.time)}</b>`).join("<br>")}${S.closed ? " · " + esc(S.closed) : ""}<br><span id="openNow" class="now-line"></span></dd>
-      ${S.staffed ? `<dt>운영</dt><dd>${esc(S.staffed)}</dd>` : ""}
       ${S.parking ? `<dt>주차</dt><dd>${esc(S.parking)}</dd>` : ""}
       ${S.delivery ? `<dt>배달</dt><dd>${esc(S.delivery)}</dd>` : ""}
       <dt>전화</dt><dd><b>${esc(S.phone)}</b>${S.phone2 ? `<br>매장 <b>${esc(S.phone2)}</b>` : ""}</dd>
-      ${S.instagram ? `<dt>인스타</dt><dd><a href="https://www.instagram.com/${encodeURIComponent(S.instagram)}/" target="_blank" rel="noopener">@${esc(S.instagram)}</a></dd>` : ""}`;
+      ${S.instagram ? `<dt class="ig-row">인스타</dt><dd class="ig-row"><a href="https://www.instagram.com/${encodeURIComponent(S.instagram)}/" target="_blank" rel="noopener">@${esc(S.instagram)}</a></dd>` : ""}`;
     if ($("#scRows")) $("#scRows").innerHTML = `<div><dt>영업</dt><dd>${S.hours.map((h) => esc(h.day + " " + h.time)).join(" · ")}${S.closed ? " · " + esc(S.closed) : ""}</dd></div><div><dt>위치</dt><dd>${esc(S.address)}</dd></div><div><dt>전화</dt><dd>${esc(S.phone)}</dd></div>`;
     if ($("#naverMap2")) $("#naverMap2").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#naverMap").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || S.name);
     $("#kakaoMap").href = "https://map.kakao.com/?q=" + encodeURIComponent(S.mapQuery || S.name);
     const addr = (S.address || "").replace(/\s*\(.*\)\s*$/, "");
     if ($("#tMap")) $("#tMap").href = "https://tmap.life/route/search?name=" + encodeURIComponent(S.mapQuery || S.name);
-    if ($("#mapFrame") && addr) $("#mapFrame").src = "https://maps.google.com/maps?hl=ko&z=17&output=embed&q=" + encodeURIComponent(addr);
+    if ($("#mapLink")) $("#mapLink").href = "https://map.naver.com/p/search/" + encodeURIComponent(S.mapQuery || addr || S.name);
     openNow();
   }
   function openNow() {
@@ -480,7 +485,7 @@
       const cur = now.getHours() * 60 + now.getMinutes();
       const staff = sm ? cur >= +sm[1] * 60 + +sm[2] && cur < +sm[3] * 60 + +sm[4] : null;
       const sub = staff === null ? "" : staff ? " · 지금 직원 있어요" : " · 지금은 무인 셀프";
-      if (el) el.textContent = staff === null ? "" : staff ? "지금 직원 있어요" : "지금은 무인 셀프 시간이에요";
+      if (el) el.textContent = staff === null ? "" : staff ? `지금 직원 있어요 · ${sm[3]}:${sm[4]}부터 무인 셀프` : `지금은 무인 셀프 · ${sm[1]}:${sm[2]}부터 직원 있어요`;
       if (d) d.textContent = staff === null ? "" : staff ? "지금 직원 있어요" : "지금은 무인 셀프";
       return;
     }
