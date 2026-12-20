@@ -619,3 +619,9 @@ p,li,.lead{text-wrap:pretty}
   .picks .card-foot .price{font-size:17px}
   .picks .card-foot .add{width:auto;flex:none;padding:8px 14px;font-size:13.5px}
 }
+
+img[data-db]{opacity:0;transition:opacity .25s}
+img[data-db].in{opacity:1}
+.card-visual img,.detail-visual img{object-fit:contain;background:#fff}
+
+.thumb.sm{width:44px;height:44px;border-radius:10px;flex:none;background:#fff center/contain no-repeat;border:1px solid #eee;display:inline-block}

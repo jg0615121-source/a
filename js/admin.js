@@ -141,14 +141,83 @@
   function products() {
     const list = D.products.filter((p) => !pq || (p.name + p.cat + (p.tags || []).join("")).includes(pq));
     $("#panel").innerHTML = `
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><button class="btn btn-line btn-sm" id="bulkP">여러 개 한 번에 넣기</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm" id="newP">+ 상품 추가</button><label class="btn btn-ink btn-sm" style="background:var(--brand,#ff7a00);border-color:transparent">엑셀·CSV 올리기<input type="file" id="xlsIn" accept=".xlsx,.xls,.csv,.txt" hidden></label><label class="btn btn-line btn-sm">사진 한꺼번에 넣기<input type="file" id="photosIn" accept="image/*" multiple hidden></label><button class="btn btn-line btn-sm" id="bulkP">붙여넣기</button><label class="search" style="margin-left:auto"><input id="pq" value="${esc(pq)}" placeholder="상품 찾기"></label></div>
       <div class="box" style="padding:8px 12px"><table><thead><tr><th>상품</th><th class="hide">종류</th><th>가격</th><th class="hide">재고</th><th></th></tr></thead><tbody>
-      ${list.map((p) => `<tr><td><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.popular ? " · 잘 나감" : ""}${p.sub ? " · 정기배송" : ""}</span></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${qLabel(p)}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
-      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. ‘여러 개 한 번에 넣기’에 상품명·가격·남은 개수를 한 줄씩 붙여넣으면 바로 등록돼요.</div>'}</div>`;
+      ${list.map((p) => `<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="thumb sm" style="${p.image ? `background-image:url('${esc(p.image)}')` : ""}"></span><div><b style="font-weight:600">${esc(p.name)}</b><br><span class="muted" style="font-size:12.5px">${p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·")} · ${esc(p.unit)}${p.featured ? " · 추천" : ""}${p.popular ? " · 잘 나감" : ""}${p.sub ? " · 정기배송" : ""}${p.image ? "" : " · 사진 없음"}</span></div></div></td><td class="hide">${esc(p.cat)}</td><td>${won(p.price)}</td><td class="hide"><span class="st ${p.stock}">${qLabel(p)}</span></td><td style="text-align:right"><button class="btn btn-soft btn-sm" data-e="${p.id}">수정</button></td></tr>`).join("")}
+      </tbody></table>${D.products.length ? "" : '<div class="empty" style="margin:10px 0">아직 상품이 없어요. 포스기·엑셀에서 뽑은 상품 파일을 ‘엑셀·CSV 올리기’로 올리면 바로 손님 화면에 나와요. 사진은 ‘사진 한꺼번에 넣기’로 여러 장 고르면 파일 이름을 보고 상품에 자동으로 붙어요.</div>'}</div>`;
     $("#newP").onclick = () => editP();
     $("#bulkP").onclick = bulkP;
+    $("#xlsIn").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); };
+    $("#photosIn").onchange = (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) importPhotos(fs); };
     $("#pq").oninput = (e) => { pq = e.target.value.trim(); products(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
     $$("[data-e]").forEach((b) => (b.onclick = () => editP(D.products.find((p) => p.id === b.dataset.e))));
+  }
+  // 상품 여러 개 합치기: 같은 이름(또는 바코드)이면 가격·개수만 새로
+  function mergeProducts(r) {
+    let added = 0, updated = 0;
+    r.forEach((n) => {
+      const o = D.products.find((x) => (n.barcode && x.barcode === n.barcode) || x.name === n.name);
+      if (o) { if (n.price) o.price = n.price; if (Number.isFinite(n.qty)) o.qty = n.qty; if (n.barcode) o.barcode = n.barcode; o.stock = stockOf(o.qty, o.stock); updated++; }
+      else { D.products.unshift(n); added++; }
+    });
+    save(); products(); return { added, updated };
+  }
+  const newP = (name, price, qty, extra) => ({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, cat: (extra && extra.cat && CATS.includes(extra.cat)) ? extra.cat : guessCat(name), pet: guessPet(name), life: [], size: [], concerns: [], tags: [], price: price || 0, unit: (name.match(/\d+(?:\.\d+)?\s*(kg|g|ml|l|개입|매|p|정)(?![a-z])/i) || [""])[0], qty: Number.isFinite(qty) ? qty : undefined, stock: stockOf(qty), sub: false, featured: false, desc: "", note: "", barcode: (extra && extra.barcode) || undefined });
+  const toNum = (x) => { if (x == null || x === "") return undefined; const n = parseInt(String(x).replace(/[^\d-]/g, ""), 10); return Number.isFinite(n) ? n : undefined; };
+  // 엑셀·CSV 파일: 머리글(상품명/가격/재고)을 찾아서 읽기
+  function loadXLSX() { return window.XLSX ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "js/vendor/xlsx.full.min.js"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); }
+  async function importFile(f) {
+    toast("파일 읽는 중…");
+    try {
+      await loadXLSX();
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array", codepage: 949 });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: false });
+      const hi = rows.findIndex((r) => r.some((c) => /상품명|품명|제품명|상품 이름|이름|name/i.test(String(c))));
+      const H = hi >= 0 ? rows[hi].map((c) => String(c).trim()) : [];
+      const col = (re) => H.findIndex((c) => re.test(c));
+      const cN = hi >= 0 ? col(/상품명|품명|제품명|상품 이름|이름|name/i) : 0;
+      const cP = hi >= 0 ? col(/판매가|판매 가격|소비자가|가격|단가|price/i) : 1;
+      const cQ = hi >= 0 ? col(/현재고|재고|수량|qty|stock/i) : 2;
+      const cC = hi >= 0 ? col(/분류|카테고리|종류|category/i) : -1;
+      const cB = hi >= 0 ? col(/바코드|barcode|상품코드|코드/i) : -1;
+      const r = rows.slice(hi + 1).map((row) => {
+        const name = String(row[cN] || "").trim(); if (!name) return null;
+        return newP(name, toNum(row[cP]), cQ >= 0 ? toNum(row[cQ]) : undefined, { cat: cC >= 0 ? String(row[cC]).trim() : "", barcode: cB >= 0 ? String(row[cB]).trim() : "" });
+      }).filter(Boolean);
+      if (!r.length) { toast("상품을 못 찾았어요. 첫 줄에 '상품명, 가격, 재고'가 있는지 봐주세요"); return; }
+      const k = mergeProducts(r);
+      toast(`새로 ${k.added}개, 바뀐 것 ${k.updated}개 · 손님 화면에 바로 나와요`);
+    } catch (e) { toast("파일을 못 읽었어요. 엑셀(xlsx)이나 CSV로 저장해서 올려주세요"); }
+  }
+  // 사진 여러 장: 파일 이름(상품명이나 바코드)으로 상품 찾아 붙이기
+  const norm = (x) => String(x).normalize("NFC").toLowerCase().replace(/\.[a-z0-9]+$/, "").replace(/[\s_\-()\[\]·.,+]/g, "");
+  async function importPhotos(files) {
+    toast(`사진 ${files.length}장 정리 중…`);
+    const miss = []; let ok = 0;
+    for (const f of files) {
+      const fn = norm(f.name);
+      const p = D.products.find((x) => x.barcode && norm(x.barcode) === fn) || D.products.find((x) => norm(x.name) === fn) || D.products.find((x) => { const n = norm(x.name); return fn.length >= 3 && (n.includes(fn) || fn.includes(n)); });
+      const url = await shrinkFit(f);
+      if (p) { p.image = url; ok++; } else miss.push({ f, url });
+    }
+    save(); products();
+    if (!miss.length) { toast(`사진 ${ok}장을 붙였어요 · 손님 화면에 바로 나와요`); return; }
+    const opts = D.products.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    const s = openSheet(`<h3>사진 ${ok}장 붙였어요</h3><p class="sub-t">아래 ${miss.length}장은 이름으로 못 찾았어요. 어떤 상품 사진인지 골라주세요.</p>
+      <form id="mF" class="stack">${miss.map((m, i) => `<div style="display:flex;gap:10px;align-items:center"><span class="thumb sm" style="background-image:url('${m.url}')"></span><select name="m${i}" style="flex:1"><option value="">고르기</option>${opts}</select></div>`).join("")}
+      <button class="btn btn-ink btn-block">붙이기</button></form>`);
+    $("#mF", s).onsubmit = (e) => { e.preventDefault(); const fd = new FormData(e.target); miss.forEach((m, i) => { const id = fd.get("m" + i); const p = id && D.products.find((x) => x.id === id); if (p) p.image = m.url; }); save(); closeSheet(); products(); toast("사진을 붙였어요"); };
+  }
+  // 상품 사진은 자르지 않고 흰 바탕에 맞춰 넣기
+  function shrinkFit(file, W = 560, H = 560) {
+    return new Promise((res, rej) => {
+      const img = new Image(); img.onload = () => {
+        const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); const r = Math.min(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+        g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); res(c.toDataURL("image/jpeg", 0.8)); URL.revokeObjectURL(img.src);
+      }; img.onerror = rej; img.src = URL.createObjectURL(file);
+    });
   }
   function bulkP() {
     const s = openSheet(`<h3>여러 개 한 번에 넣기</h3><p class="sub-t">한 줄에 상품 하나. <b>상품명, 가격, 남은 개수</b> 순서로 쉼표나 탭으로 구분해요. 엑셀·포스기에서 복사해 붙여넣어도 돼요. 종류와 강아지·고양이는 이름을 보고 자동으로 나누고, 나중에 고칠 수 있어요.</p>
@@ -165,8 +234,7 @@
     $("#bF", s).onsubmit = (e) => {
       e.preventDefault(); const r = parse(ta.value); if (!r.length) { toast("붙여넣은 상품이 없어요"); return; }
       // 같은 이름이 있으면 가격·개수만 갱신
-      r.forEach((n) => { const o = D.products.find((x) => x.name === n.name); if (o) { o.price = n.price || o.price; if (Number.isFinite(n.qty)) o.qty = n.qty; o.stock = stockOf(o.qty, o.stock); } else D.products.unshift(n); });
-      save(); closeSheet(); toast(`${r.length}개 넣었어요`); products();
+      const k = mergeProducts(r); closeSheet(); toast(`새로 ${k.added}개, 바뀐 것 ${k.updated}개 · 손님 화면에 바로 나와요`);
     };
   }
   function editP(p) {
@@ -196,7 +264,7 @@
     const imgIn = $('input[name="image"]', s);
     $("#pImg", s).onchange = async (e) => {
       const file = e.target.files[0]; if (!file) return;
-      const url = await shrink(file); imgIn.value = url; $("#thumb", s).style.backgroundImage = `url('${url}')`; toast("사진을 넣었어요");
+      const url = await shrinkFit(file); imgIn.value = url; $("#thumb", s).style.backgroundImage = `url('${url}')`; toast("사진을 넣었어요");
     };
     const imgDel = $("#pImgDel", s); if (imgDel) imgDel.onclick = () => { imgIn.value = ""; $("#thumb", s).style.backgroundImage = ""; };
     $("#pF", s).onsubmit = (e) => {

@@ -36,6 +36,12 @@
     paw: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2" ry="2.6"/><ellipse cx="11" cy="6" rx="2" ry="2.6"/><ellipse cx="15.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="10.5" rx="1.8" ry="2.4"/><path d="M12.5 11c-3 0-6 4-6 6.5 0 2 1.6 2.8 3.4 2.3 1.5-.4 2-.4 3.4 0 1.9.5 3.7-.2 3.7-2.3 0-2.6-1.6-6.5-4.5-6.5z"/></svg>',
     msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
   };
+  // 상품 사진: db 번호면 보일 때 받아오기
+  const pimg = (p) => (String(p.image).startsWith("db:") ? `<img data-db="${esc(p.image.slice(3))}" alt="${esc(p.name)}">` : `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`);
+  const imgIO = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { imgIO.unobserve(e.target); fillImg(e.target); } }), { rootMargin: "300px" }) : null;
+  function fillImg(el) { DB.image(el.dataset.db).then((src) => { if (src) { el.src = src; el.classList.add("in"); } }); }
+  const watchImgs = () => $$("img[data-db]:not([data-w])").forEach((el) => { el.dataset.w = 1; imgIO ? imgIO.observe(el) : fillImg(el); });
+  new MutationObserver(watchImgs).observe(document.body, { childList: true, subtree: true });
   const nu = (p) => (p.unit && !p.name.replace(/\s/g, "").includes(p.unit.replace(/\s/g, "")) ? `${p.name} ${p.unit}` : p.name);
   const TITLE = '<span class="nw">사료 바꿀까,</span> <span class="nw">간식은 뭘 줄까</span><br><span class="nw">편하게 물어보세요</span>';
   const OWNER_FACE = '<img src="images/jeolmi.jpg" alt="">';
@@ -45,7 +51,7 @@
 
   /* ---------- 문자 · 전화 ---------- */
   const smsHref = (body) => `sms:${phoneDigits}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
-  const DB = window.PM_DB || { savePet() {}, deletePet() {}, log() {}, on: false };
+  const DB = window.PM_DB || { savePet() {}, deletePet() {}, log() { return Promise.resolve(); }, image: () => Promise.resolve(""), on: false };
   // 문자 앱을 열면서 사장님 페이지 '손님 문의'에도 기록
   const isPhone = isIOS || /Android|Mobi/i.test(navigator.userAgent);
   // 폰: 문자 앱으로. PC: 문자 앱이 없으니 사장님 관리 화면으로 바로 보내고, 답장 받을 번호를 받는다
@@ -179,7 +185,7 @@
     const flag = p.stock === "out" || p.qty === 0 ? '<span class="flag out">품절</span>' : p.stock === "low" || (Number.isFinite(p.qty) && p.qty <= 3) ? `<span class="flag low">${left}</span>` : p.popular ? '<span class="flag pick">잘 나가요</span>' : p.featured ? '<span class="flag pick">사장님 추천</span>' : "";
     const pets = p.pet.map((x) => (x === "dog" ? "강아지" : "고양이")).join("·");
     return `<article class="card" data-id="${p.id}">
-      <div class="card-visual v-${p.cat}" data-open>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : glyph(p.cat)}${flag}</div>
+      <div class="card-visual v-${p.cat}" data-open>${p.image ? pimg(p) : glyph(p.cat)}${flag}</div>
       <div class="card-body">
         <div class="card-meta"><span>${esc(p.cat)}</span><span>· ${esc(p.unit)}</span><span>· ${pets}</span></div>
         <h3 data-open>${esc(p.name)}</h3>
@@ -198,7 +204,7 @@
   }
   function detail(p) {
     const s = openSheet(`
-      <div class="detail-visual v-${p.cat}">${p.image ? `<img src="${esc(p.image)}" alt="">` : glyph(p.cat)}</div>
+      <div class="detail-visual v-${p.cat}">${p.image ? pimg(p) : glyph(p.cat)}</div>
       <h3>${esc(p.name)}</h3>
       <p class="sub-t">${esc(p.cat)} · ${esc(p.unit)} · ${won(p.price)}${qtyText(p) ? " · " + qtyText(p) : ""}</p>
       <div class="stack">

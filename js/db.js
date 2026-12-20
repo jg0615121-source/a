@@ -39,22 +39,38 @@
     if (o && typeof o === "object") { const n = {}; for (const k in o) n[k] = swap(o[k], map); return n; }
     return o;
   }
-  async function resolveImages(data) {
-    const ids = [...collect(data, new Set())].filter((x) => /^[0-9a-f-]{36}$/.test(x));
+  async function resolveImages(data, lazyProducts) {
+    const scan = lazyProducts ? Object.assign({}, data, { products: [] }) : data;
+    const ids = [...collect(scan, new Set())].filter((x) => /^[0-9a-f-]{36}$/.test(x));
     if (!ids.length) return data;
     const map = {};
     for (let i = 0; i < ids.length; i += 40) {
       const rows = await get("images?select=id,data&id=in.(" + ids.slice(i, i + 40).join(",") + ")");
       rows.forEach((r) => { map[r.id] = r.data; IMG_IDS.set(r.data, r.id); });
     }
-    return swap(data, map);
+    if (!lazyProducts) return swap(data, map);
+    const prods = data.products; const out = swap(Object.assign({}, data, { products: [] }), map); out.products = prods; return out;
+  }
+  // 상품 사진: 화면에 보일 때 모아서 한 번에 받기
+  const imgCache = {}; let imgQ = new Map(), imgT = null;
+  function image(id) {
+    if (imgCache[id]) return Promise.resolve(imgCache[id]);
+    return new Promise((res) => { if (!imgQ.has(id)) imgQ.set(id, []); imgQ.get(id).push(res); clearTimeout(imgT); imgT = setTimeout(flushImg, 40); });
+  }
+  async function flushImg() {
+    const q = imgQ; imgQ = new Map(); const ids = [...q.keys()];
+    for (let i = 0; i < ids.length; i += 30) {
+      const part = ids.slice(i, i + 30);
+      try { const rows = await get("images?select=id,data&id=in.(" + part.join(",") + ")"); rows.forEach((r) => (imgCache[r.id] = r.data)); } catch {}
+      part.forEach((id) => q.get(id).forEach((f) => f(imgCache[id] || "")));
+    }
   }
 
-  async function load() {
+  async function load(lazyProducts) {
     const rows = await get("site?select=data,updated_at&id=eq.1");
     if (!rows.length || !rows[0].data || !rows[0].data.store) throw new Error("empty");
     const raw = rows[0].data;
-    return { raw, data: await resolveImages(raw), at: rows[0].updated_at };
+    return { raw, data: await resolveImages(raw, lazyProducts), at: rows[0].updated_at };
   }
 
   // 손님 기기 구분용 무작위 번호 (개인정보 아님)
@@ -69,6 +85,7 @@
     rpc,
     load,
     resolveImages,
+    image,
     device,
     imageId: (dataUrl) => IMG_IDS.get(dataUrl),
     rememberImage: (dataUrl, id) => IMG_IDS.set(dataUrl, id),
@@ -91,5 +108,5 @@
     })();
   }
   if (!on || skipRemote || !boot.length) { run(); return; }
-  load().then((r) => { window.PM_DATA = r.data; window.PM_DATA_RAW = r.raw; window.PM_DATA_AT = r.at; }).catch(() => {}).finally(run);
+  load(!!(me && me.dataset.lazy)).then((r) => { window.PM_DATA = r.data; window.PM_DATA_RAW = r.raw; window.PM_DATA_AT = r.at; }).catch(() => {}).finally(run);
 })();
