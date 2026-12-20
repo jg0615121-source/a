@@ -8,7 +8,7 @@ window.PM_DATA = {
   store: {
     name: "충주 펫마트",
     branch: "펫마트 충주용산점",
-    brand: "절미와 딱지",
+    brand: "절미와 딱지네",
     phone: "010-3654-9822",
     phone2: "043-851-1550",
     address: "충북 충주시 형설로 92 (충주여고 사거리)",

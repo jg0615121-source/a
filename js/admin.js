@@ -93,7 +93,7 @@
   let tab = "today";
   function main() {
     app.innerHTML = `<div class="admin">
-      <div class="a-top"><h1>절미와딱지 · 사장님</h1><span class="sp"></span>
+      <div class="a-top"><h1>절미와 딱지네 · 사장님</h1><span class="sp"></span>
         ${DB.on ? '<span class="sync" id="sync">고치면 바로 손님 화면에 반영돼요</span>' : '<a class="btn btn-soft btn-sm" href="index.html?preview=1" target="_blank">수정한 대로 미리보기</a>'}
         <a class="btn btn-line btn-sm" href="index.html" target="_blank">손님 화면</a></div>
       <div class="tabs">${[["today", "오늘"], ["inbox", "손님"], ["products", "상품"], ["notices", "매장 이야기"], ["store", "매장 정보"], ["publish", DB.on ? "백업" : "사이트에 반영"], ["qr", "카운터 QR"]].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("")}</div>
@@ -312,7 +312,7 @@
         <div class="field" style="margin-top:10px"><label>바로 상담할 질문 (선택)</label><input id="qQ" placeholder="예) 고양이 모래 추천"></div>
         <div class="field" style="margin-top:10px"><label>포스터 문구 (/ 로 줄바꿈)</label><input id="qT" value="우리 아이한테 뭐가 맞을지 / 폰으로 물어보세요"></div>
         <button class="btn btn-ink btn-sm" style="margin-top:14px" onclick="window.print()">포스터 인쇄</button></div>
-      <div class="poster"><p class="eyebrow" style="justify-content:center">${esc(D.store.name)}</p><h3 id="pT"></h3><div id="qr"></div><p style="font-weight:600">절미와 딱지</p><p class="muted" style="font-size:13px">카메라로 찍으면 바로 열려요</p></div></div>`;
+      <div class="poster"><p class="eyebrow" style="justify-content:center">${esc(D.store.name)}</p><h3 id="pT"></h3><div id="qr"></div><p style="font-weight:600">절미와 딱지네</p><p class="muted" style="font-size:13px">카메라로 찍으면 바로 열려요</p></div></div>`;
     const draw = () => {
       const q = $("#qQ").value.trim(); const url = $("#qBase").value.trim() + (q ? "?q=" + encodeURIComponent(q) : "");
       $("#pT").innerHTML = esc($("#qT").value).replace(/\s*\/\s*/g, "<br>");
